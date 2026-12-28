@@ -1,5 +1,5 @@
 --=========================================================--
---  LoScriptMM2 — Xeno                                      --
+--  LoScriptMM2 by Lolgame52 — Xeno                         --
 --  Открытие/закрытие: LeftControl (левый Ctrl)             --
 --=========================================================--
 
@@ -8,17 +8,21 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
+local VirtualUser = game:GetService("VirtualUser")
+local Lighting = game:GetService("Lighting")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
--- ═══════════════ КОНФИГ ═══════════════
 local TOGGLE_KEY = Enum.KeyCode.LeftControl
 local ACCENT     = Color3.fromRGB(138, 43, 226)
 local BG_DARK    = Color3.fromRGB(18, 18, 22)
 local BG_MID     = Color3.fromRGB(28, 28, 35)
 local BG_SIDE    = Color3.fromRGB(22, 22, 28)
 local TEXT_COLOR = Color3.fromRGB(240, 240, 240)
+local GREEN_OK   = Color3.fromRGB(100, 255, 140)
+local RED_ERR    = Color3.fromRGB(255, 80, 80)
 
 pcall(function()
     if CoreGui:FindFirstChild("MM2GUI") then
@@ -33,8 +37,8 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.DisplayOrder = 999
 ScreenGui.Parent = CoreGui
 
+-- ═══════════════ ГЛАВНОЕ ОКНО ═══════════════
 local MainFrame = Instance.new("Frame")
-MainFrame.Name = "MainFrame"
 MainFrame.Size = UDim2.new(0, 0, 0, 0)
 MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -51,8 +55,8 @@ Stroke.Transparency = 0.35
 Stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 Stroke.Parent = MainFrame
 
+-- ═══════════════ ТАЙТЛ-БАР ═══════════════
 local TitleBar = Instance.new("Frame")
-TitleBar.Name = "TitleBar"
 TitleBar.Size = UDim2.new(1, 0, 0, 45)
 TitleBar.BackgroundColor3 = BG_MID
 TitleBar.BorderSizePixel = 0
@@ -88,10 +92,10 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -80, 1, 0)
 Title.Position = UDim2.new(0, 32, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "LoScriptMM2"
+Title.Text = "LoScriptMM2 by Lolgame52"
 Title.TextColor3 = TEXT_COLOR
 Title.Font = Enum.Font.GothamBold
-Title.TextSize = 16
+Title.TextSize = 15
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.ZIndex = 3
 Title.Parent = TitleBar
@@ -99,7 +103,7 @@ Title.Parent = TitleBar
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 30, 0, 30)
 CloseBtn.Position = UDim2.new(1, -40, 0.5, -15)
-CloseBtn.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
+CloseBtn.BackgroundColor3 = RED_ERR
 CloseBtn.Text = "×"
 CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 CloseBtn.TextSize = 22
@@ -110,8 +114,8 @@ CloseBtn.ZIndex = 4
 CloseBtn.Parent = TitleBar
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 8)
 
+-- ═══════════════ БОКОВАЯ ПАНЕЛЬ ═══════════════
 local Sidebar = Instance.new("Frame")
-Sidebar.Name = "Sidebar"
 Sidebar.Size = UDim2.new(0, 130, 1, -45)
 Sidebar.Position = UDim2.new(0, 0, 0, 45)
 Sidebar.BackgroundColor3 = BG_SIDE
@@ -119,18 +123,18 @@ Sidebar.BorderSizePixel = 0
 Sidebar.Parent = MainFrame
 
 local SideLayout = Instance.new("UIListLayout")
-SideLayout.Padding = UDim.new(0, 4)
+SideLayout.Padding = UDim.new(0, 3)
 SideLayout.SortOrder = Enum.SortOrder.LayoutOrder
 SideLayout.Parent = Sidebar
 
 local SidePadding = Instance.new("UIPadding")
-SidePadding.PaddingTop = UDim.new(0, 10)
+SidePadding.PaddingTop = UDim.new(0, 8)
 SidePadding.PaddingLeft = UDim.new(0, 6)
 SidePadding.PaddingRight = UDim.new(0, 6)
 SidePadding.Parent = Sidebar
 
+-- ═══════════════ КОНТЕНТ ═══════════════
 local Content = Instance.new("Frame")
-Content.Name = "Content"
 Content.Size = UDim2.new(1, -130, 1, -45)
 Content.Position = UDim2.new(0, 130, 0, 45)
 Content.BackgroundTransparency = 1
@@ -147,7 +151,7 @@ local Pages = Instance.new("Folder")
 Pages.Name = "Pages"
 Pages.Parent = Content
 
--- ПЕРЕТАСКИВАНИЕ
+-- ═══════════════ ПЕРЕТАСКИВАНИЕ ═══════════════
 do
     local dragging, dragInput, dragStart, startPos
     TitleBar.InputBegan:Connect(function(input)
@@ -173,7 +177,6 @@ do
     end)
 end
 
--- АНИМАЦИЯ
 local isOpen = false
 local OPEN_INFO  = TweenInfo.new(0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local CLOSE_INFO = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In)
@@ -200,25 +203,193 @@ CloseBtn.MouseEnter:Connect(function()
 end)
 CloseBtn.MouseLeave:Connect(function()
     TweenService:Create(CloseBtn, TweenInfo.new(0.12),
-        { BackgroundColor3 = Color3.fromRGB(220, 60, 60) }):Play()
+        { BackgroundColor3 = RED_ERR }):Play()
 end)
 
 UserInputService.InputBegan:Connect(function(input)
     if input.KeyCode == TOGGLE_KEY then toggleGUI() end
 end)
 
--- ВКЛАДКИ
+-- ═══════════════ WATERMARK ═══════════════
+local WatermarkFrame = Instance.new("Frame")
+WatermarkFrame.Size = UDim2.new(0, 220, 0, 28)
+WatermarkFrame.Position = UDim2.new(0, 10, 0, 10)
+WatermarkFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+WatermarkFrame.BackgroundTransparency = 0.25
+WatermarkFrame.BorderSizePixel = 0
+WatermarkFrame.Parent = ScreenGui
+Instance.new("UICorner", WatermarkFrame).CornerRadius = UDim.new(0, 8)
+
+local WatermarkStroke = Instance.new("UIStroke")
+WatermarkStroke.Color = ACCENT
+WatermarkStroke.Thickness = 1
+WatermarkStroke.Transparency = 0.35
+WatermarkStroke.Parent = WatermarkFrame
+
+local WatermarkDot = Instance.new("Frame")
+WatermarkDot.Size = UDim2.new(0, 6, 0, 6)
+WatermarkDot.Position = UDim2.new(0, 8, 0.5, -3)
+WatermarkDot.BackgroundColor3 = ACCENT
+WatermarkDot.BorderSizePixel = 0
+WatermarkDot.Parent = WatermarkFrame
+Instance.new("UICorner", WatermarkDot).CornerRadius = UDim.new(1, 0)
+
+local WatermarkLabel = Instance.new("TextLabel")
+WatermarkLabel.Size = UDim2.new(1, -20, 1, 0)
+WatermarkLabel.Position = UDim2.new(0, 18, 0, 0)
+WatermarkLabel.BackgroundTransparency = 1
+WatermarkLabel.Text = "LoScriptMM2 by Lolgame52"
+WatermarkLabel.TextColor3 = TEXT_COLOR
+WatermarkLabel.Font = Enum.Font.GothamBold
+WatermarkLabel.TextSize = 12
+WatermarkLabel.TextXAlignment = Enum.TextXAlignment.Left
+WatermarkLabel.Parent = WatermarkFrame
+
+-- ═══════════════ NOTIFICATION SYSTEM ═══════════════
+local NotifContainer = Instance.new("Frame")
+NotifContainer.Size = UDim2.new(0, 300, 0, 400)
+NotifContainer.Position = UDim2.new(0.5, -150, 0, 50)
+NotifContainer.BackgroundTransparency = 1
+NotifContainer.Parent = ScreenGui
+
+local NotifLayout = Instance.new("UIListLayout")
+NotifLayout.Padding = UDim.new(0, 6)
+NotifLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+NotifLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+NotifLayout.Parent = NotifContainer
+
+local function Notify(text, color)
+    color = color or ACCENT
+    local n = Instance.new("Frame")
+    n.Size = UDim2.new(1, 0, 0, 36)
+    n.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+    n.BorderSizePixel = 0
+    n.Parent = NotifContainer
+    Instance.new("UICorner", n).CornerRadius = UDim.new(0, 8)
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = color
+    stroke.Thickness = 1.5
+    stroke.Parent = n
+
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, 6, 0, 6)
+    dot.Position = UDim2.new(0, 8, 0.5, -3)
+    dot.BackgroundColor3 = color
+    dot.BorderSizePixel = 0
+    dot.Parent = n
+    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -22, 1, 0)
+    lbl.Position = UDim2.new(0, 18, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = TEXT_COLOR
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = n
+
+    task.delay(3, function()
+        if n and n.Parent then
+            TweenService:Create(n, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
+            TweenService:Create(lbl, TweenInfo.new(0.3), {TextTransparency = 1}):Play()
+            TweenService:Create(dot, TweenInfo.new(0.3), {BackgroundTransparency = 1}):Play()
+            TweenService:Create(stroke, TweenInfo.new(0.3), {Transparency = 1}):Play()
+            task.wait(0.4)
+            n:Destroy()
+        end
+    end)
+end
+
+-- ═══════════════ INFO HUD ═══════════════
+local HUDFrame = Instance.new("Frame")
+HUDFrame.Size = UDim2.new(0, 200, 0, 110)
+HUDFrame.Position = UDim2.new(1, -210, 0, 10)
+HUDFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+HUDFrame.BackgroundTransparency = 0.25
+HUDFrame.BorderSizePixel = 0
+HUDFrame.Parent = ScreenGui
+Instance.new("UICorner", HUDFrame).CornerRadius = UDim.new(0, 8)
+
+local HUDStroke = Instance.new("UIStroke")
+HUDStroke.Color = ACCENT
+HUDStroke.Thickness = 1
+HUDStroke.Transparency = 0.35
+HUDStroke.Parent = HUDFrame
+
+local HUDPadding = Instance.new("UIPadding")
+HUDPadding.PaddingTop = UDim.new(0, 8)
+HUDPadding.PaddingLeft = UDim.new(0, 10)
+HUDPadding.PaddingRight = UDim.new(0, 10)
+HUDPadding.PaddingBottom = UDim.new(0, 8)
+HUDPadding.Parent = HUDFrame
+
+local HUDLabel = Instance.new("TextLabel")
+HUDLabel.Size = UDim2.fromScale(1, 1)
+HUDLabel.BackgroundTransparency = 1
+HUDLabel.TextColor3 = TEXT_COLOR
+HUDLabel.Font = Enum.Font.GothamBold
+HUDLabel.TextSize = 12
+HUDLabel.TextXAlignment = Enum.TextXAlignment.Left
+HUDLabel.TextYAlignment = Enum.TextYAlignment.Top
+HUDLabel.Text = "LoScriptMM2"
+HUDLabel.Parent = HUDFrame
+
+-- ═══════════════ PLAYER LIST ═══════════════
+local PlayerListFrame = Instance.new("Frame")
+PlayerListFrame.Size = UDim2.new(0, 240, 0, 380)
+PlayerListFrame.Position = UDim2.new(1, -250, 0, 130)
+PlayerListFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
+PlayerListFrame.BackgroundTransparency = 0.15
+PlayerListFrame.BorderSizePixel = 0
+PlayerListFrame.Visible = false
+PlayerListFrame.Parent = ScreenGui
+Instance.new("UICorner", PlayerListFrame).CornerRadius = UDim.new(0, 10)
+
+local PLStroke = Instance.new("UIStroke")
+PLStroke.Color = ACCENT
+PLStroke.Thickness = 1.5
+PLStroke.Transparency = 0.3
+PLStroke.Parent = PlayerListFrame
+
+local PLTitle = Instance.new("TextLabel")
+PLTitle.Size = UDim2.new(1, 0, 0, 32)
+PLTitle.BackgroundTransparency = 1
+PLTitle.Text = "📋 Игроки"
+PLTitle.TextColor3 = TEXT_COLOR
+PLTitle.Font = Enum.Font.GothamBold
+PLTitle.TextSize = 14
+PLTitle.Parent = PlayerListFrame
+
+local PLContainer = Instance.new("ScrollingFrame")
+PLContainer.Size = UDim2.new(1, -10, 1, -40)
+PLContainer.Position = UDim2.new(0, 5, 0, 35)
+PLContainer.BackgroundTransparency = 1
+PLContainer.BorderSizePixel = 0
+PLContainer.ScrollBarThickness = 2
+PLContainer.ScrollBarImageColor3 = ACCENT
+PLContainer.CanvasSize = UDim2.new()
+PLContainer.Parent = PlayerListFrame
+
+local PLLayout = Instance.new("UIListLayout")
+PLLayout.Padding = UDim.new(0, 4)
+PLLayout.SortOrder = Enum.SortOrder.LayoutOrder
+PLLayout.Parent = PLContainer
+
+-- ═══════════════ ВКЛАДКИ ═══════════════
 local tabButtons = {}
 local tabPages = {}
 
 local function NewSideTab(text)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, 0, 0, 34)
+    b.Size = UDim2.new(1, 0, 0, 30)
     b.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
     b.BorderSizePixel = 0
     b.Text = text
     b.TextColor3 = Color3.fromRGB(190, 190, 200)
-    b.TextSize = 13
+    b.TextSize = 12
     b.Font = Enum.Font.GothamBold
     b.AutoButtonColor = false
     b.Parent = Sidebar
@@ -237,7 +408,7 @@ local function NewPage()
     p.CanvasSize = UDim2.new()
     p.Parent = Pages
     local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 6)
+    layout.Padding = UDim.new(0, 5)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = p
     layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
@@ -269,7 +440,9 @@ end
 AddTab("ESP")
 AddTab("Aim")
 AddTab("Move")
+AddTab("Combat")
 AddTab("Misc")
+AddTab("Info")
 
 for name, btn in pairs(tabButtons) do
     btn.MouseButton1Click:Connect(function() SwitchTab(name) end)
@@ -289,7 +462,7 @@ end
 
 SwitchTab("ESP")
 
--- НАСТРОЙКИ
+-- ═══════════════ SETTINGS ═══════════════
 local Settings = {
     ESP = false, Box = false, Name = false, Distance = false, Health = false,
     Chams = false,
@@ -297,27 +470,40 @@ local Settings = {
     ChamsInnocentColor = Color3.fromRGB(80, 255, 120),
     ChamsSheriffColor  = Color3.fromRGB(60, 120, 255),
     BoxColor = Color3.fromRGB(255, 255, 255),
+    GunESP = false, GunESPColor = Color3.fromRGB(255, 200, 50),
+    AutoPickup = false, AutoPickupAll = false,
 
-    GunESP = false,
-    GunESPColor = Color3.fromRGB(255, 200, 50),
-    AutoPickup = false,
-
-    Aimbot = false,
-    AimbotShowFOV = true,
-    AimbotFOV = 120,
-    AimbotSmooth = 30,
-    AimbotPart = "Head",
-    AimbotTargetMode = "Nearest",
-    AimbotWallCheck = true,
-    AimbotIgnoreInnocent = false,
-    AimbotKeyName = "RMB",
+    Aimbot = false, AimbotShowFOV = true, AimbotFOV = 120, AimbotSmooth = 30,
+    AimbotPart = "Head", AimbotTargetMode = "Nearest",
+    AimbotWallCheck = true, AimbotIgnoreInnocent = false, AimbotKeyName = "RMB",
+    AimbotPrediction = false, AimbotPredictionFactor = 0.12,
+    AimbotAutoShoot = false, AimbotTargetLine = true,
+    AimbotFOVColor = Color3.fromRGB(138, 43, 226),
 
     Noclip = false,
+    SelectedPlayer = "",
+    TeleportSpawnIndex = 1,
 
-    Fling = false,
-    FlingTarget = "Nearest",
-    FlingRange = 20,
-    FlingForce = 50000,
+    SpeedBoost = false, SpeedValue = 50,
+    JumpBoost = false, JumpValue = 100,
+    InfiniteJump = false,
+    Fly = false, FlySpeed = 50,
+    AntiRagdoll = false,
+
+    AntiFling = false,
+    Godmode = false,
+    TriggerBot = false, TriggerBotFOV = 10,
+
+    Fling = false, FlingType = "Spin", FlingTargetMode = "Selected",
+    FlingRange = 20, FlingForce = 50000,
+
+    Fullbright = false,
+    NoFog = false,
+    AntiAFK = false,
+    AntiKick = false,
+    Watermark = true,
+    HUD = true,
+    ShowPlayerList = false,
 }
 
 local AIM_KEYS = {
@@ -330,7 +516,7 @@ local AIM_KEYS = {
     {name = "Q",     isMouse = false, value = Enum.KeyCode.Q},
 }
 
--- UI-ХЕЛПЕРЫ
+-- ═══════════════ UI-ХЕЛПЕРЫ ═══════════════
 local function AddSection(parent, text)
     local label = Instance.new("TextLabel")
     label.Size = UDim2.new(1, 0, 0, 22)
@@ -366,8 +552,8 @@ local function AddToggle(parent, text, setting, callback)
     local function Update()
         button.Text = "   " .. text .. ": " .. (Settings[setting] and "ON" or "OFF")
         if Settings[setting] then
-            button.TextColor3 = Color3.fromRGB(100, 255, 140)
-            indicator.BackgroundColor3 = Color3.fromRGB(100, 255, 140)
+            button.TextColor3 = GREEN_OK
+            indicator.BackgroundColor3 = GREEN_OK
         else
             button.TextColor3 = Color3.fromRGB(180, 180, 190)
             indicator.BackgroundColor3 = Color3.fromRGB(80, 80, 90)
@@ -383,7 +569,33 @@ local function AddToggle(parent, text, setting, callback)
     return button
 end
 
-local function AddSlider(parent, text, setting, min, max, callback)
+local function AddButton(parent, text, callback, color)
+    color = color or ACCENT
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, 0, 0, 34)
+    button.BackgroundColor3 = color
+    button.BorderSizePixel = 0
+    button.Text = text
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.TextSize = 12
+    button.Font = Enum.Font.GothamBold
+    button.AutoButtonColor = false
+    button.Parent = parent
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 6)
+
+    button.MouseButton1Click:Connect(callback)
+    button.MouseEnter:Connect(function()
+        TweenService:Create(button, TweenInfo.new(0.1),
+            { BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.15) }):Play()
+    end)
+    button.MouseLeave:Connect(function()
+        TweenService:Create(button, TweenInfo.new(0.1),
+            { BackgroundColor3 = color }):Play()
+    end)
+    return button
+end
+
+local function AddSlider(parent, text, setting, min, max, callback, isFloat)
     local frame = Instance.new("Frame")
     frame.Size = UDim2.new(1, 0, 0, 42)
     frame.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
@@ -406,7 +618,7 @@ local function AddSlider(parent, text, setting, min, max, callback)
     valLbl.Size = UDim2.new(0, 60, 0, 16)
     valLbl.Position = UDim2.new(1, -65, 0, 4)
     valLbl.BackgroundTransparency = 1
-    valLbl.Text = tostring(Settings[setting])
+    valLbl.Text = isFloat and string.format("%.2f", Settings[setting]) or tostring(Settings[setting])
     valLbl.TextColor3 = ACCENT
     valLbl.Font = Enum.Font.GothamBold
     valLbl.TextSize = 11
@@ -434,10 +646,11 @@ local function AddSlider(parent, text, setting, min, max, callback)
         local pos = track.AbsolutePosition.X
         local size = track.AbsoluteSize.X
         local pct = math.clamp((input.Position.X - pos) / size, 0, 1)
-        local value = math.floor(min + (max - min) * pct + 0.5)
+        local value = min + (max - min) * pct
+        if not isFloat then value = math.floor(value + 0.5) end
         Settings[setting] = value
         fill.Size = UDim2.new(pct, 0, 1, 0)
-        valLbl.Text = tostring(value)
+        valLbl.Text = isFloat and string.format("%.2f", value) or tostring(value)
         if callback then callback() end
     end
 
@@ -562,16 +775,14 @@ local function AddColorRow(parent, labelText, setting)
     return frame
 end
 
--- DRAWING
+-- ═══════════════ DRAWING ═══════════════
 local playerRoles = {}
 local playerDrawings = {}
 local lastColorState = {}
 
 local gunDrawings = {
-    Box = Drawing.new("Square"),
-    Label = Drawing.new("Text"),
-    Distance = Drawing.new("Text"),
-    Line = Drawing.new("Line"),
+    Box = Drawing.new("Square"), Label = Drawing.new("Text"),
+    Distance = Drawing.new("Text"), Line = Drawing.new("Line"),
 }
 gunDrawings.Box.Filled = false
 gunDrawings.Box.Thickness = 2
@@ -591,10 +802,15 @@ local fovCircle = Drawing.new("Circle")
 fovCircle.Thickness = 2
 fovCircle.NumSides = 60
 fovCircle.Filled = false
-fovCircle.Color = ACCENT
+fovCircle.Color = Settings.AimbotFOVColor
 fovCircle.Visible = false
 
--- РОЛИ
+local aimTargetLine = Drawing.new("Line")
+aimTargetLine.Thickness = 1.5
+aimTargetLine.Color = Color3.fromRGB(255, 80, 80)
+aimTargetLine.Visible = false
+
+-- ═══════════════ РОЛИ ═══════════════
 local function getRole(player)
     if not player or player == LocalPlayer then return nil end
     local function checkContainer(container)
@@ -621,7 +837,6 @@ local function getChamsColorForRole(role)
     else return Settings.ChamsInnocentColor end
 end
 
--- CHAMS
 local function updateChams(player)
     if player == LocalPlayer then return end
     local char = player.Character
@@ -651,14 +866,45 @@ local function updateChams(player)
     end
 end
 
-function refreshAllChams()
+local function refreshAllChams()
     if not Settings.Chams then return end
     for _, player in pairs(Players:GetPlayers()) do
         if player ~= LocalPlayer then updateChams(player) end
     end
 end
 
--- ВКЛАДКА ESP
+local function getSelectedPlayer()
+    if Settings.SelectedPlayer == "" then return nil end
+    local p = Players:FindFirstChild(Settings.SelectedPlayer)
+    if p and p ~= LocalPlayer then return p end
+    return nil
+end
+
+local function refreshPlayerList()
+    local names = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(names, p.Name) end
+    end
+    if #names == 0 then
+        Settings.SelectedPlayer = ""
+    else
+        local found = false
+        for _, n in ipairs(names) do
+            if n == Settings.SelectedPlayer then found = true break end
+        end
+        if not found then Settings.SelectedPlayer = names[1] end
+    end
+end
+
+local function getMapSpawns()
+    local spawns = {}
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("SpawnLocation") then table.insert(spawns, obj) end
+    end
+    return spawns
+end
+
+-- ═══════════════ ВКЛАДКА ESP ═══════════════
 local ESPPage = tabPages["ESP"]
 AddSection(ESPPage, "Основное")
 AddToggle(ESPPage, "ESP ВКЛ", "ESP")
@@ -687,12 +933,13 @@ AddColorRow(ESPPage, "👮 Шериф:", "ChamsSheriffColor")
 AddSection(ESPPage, "Выпавший пистолет")
 AddToggle(ESPPage, "Gun ESP ВКЛ", "GunESP")
 AddToggle(ESPPage, "⚡ Автоподбор пистолета", "AutoPickup")
+AddToggle(ESPPage, "⚡ Автоподбор ВСЕХ предметов", "AutoPickupAll")
 AddColorRow(ESPPage, "Цвет маркера:", "GunESPColor")
 
 AddSection(ESPPage, "Цвет рамки игрока")
 AddColorRow(ESPPage, "Цвет бокса:", "BoxColor")
 
--- ВКЛАДКА AIM
+-- ═══════════════ ВКЛАДКА AIM ═══════════════
 local AimPage = tabPages["Aim"]
 AddSection(AimPage, "Основное")
 AddToggle(AimPage, "Aimbot ВКЛ", "Aimbot")
@@ -707,13 +954,24 @@ AddCycle(AimPage, "Клавиша активации", "AimbotKeyName",
 
 AddSection(AimPage, "Цели")
 AddCycle(AimPage, "Режим цели", "AimbotTargetMode",
-    {"Nearest", "Lowest HP", "Murderer"})
+    {"Nearest", "Lowest HP", "Murderer", "Selected"})
 AddToggle(AimPage, "Проверка стен", "AimbotWallCheck")
 AddToggle(AimPage, "Игнорировать мирных", "AimbotIgnoreInnocent")
 
--- ВКЛАДКА MOVE (Noclip)
+AddSection(AimPage, "Продвинутое")
+AddToggle(AimPage, "Предсказание позиции", "AimbotPrediction")
+AddSlider(AimPage, "Фактор предсказания", "AimbotPredictionFactor", 0.0, 0.5, nil, true)
+AddToggle(AimPage, "Авто-выстрел при захвате", "AimbotAutoShoot")
+AddToggle(AimPage, "Линия к цели", "AimbotTargetLine")
+AddColorRow(AimPage, "Цвет FOV круга:", "AimbotFOVColor")
+
+AddSection(AimPage, "Trigger Bot (авто-выстрел по цели)")
+AddToggle(AimPage, "Trigger Bot ВКЛ", "TriggerBot")
+AddSlider(AimPage, "FOV для триггера (px)", "TriggerBotFOV", 2, 50)
+
+-- ═══════════════ ВКЛАДКА MOVE ═══════════════
 local MovePage = tabPages["Move"]
-AddSection(MovePage, "Noclip (проход сквозь стены)")
+AddSection(MovePage, "Noclip")
 AddToggle(MovePage, "Noclip ВКЛ", "Noclip", function()
     if LocalPlayer.Character then
         for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
@@ -724,15 +982,268 @@ AddToggle(MovePage, "Noclip ВКЛ", "Noclip", function()
     end
 end)
 
--- ВКЛАДКА MISC (Fling)
-local MiscPage = tabPages["Misc"]
-AddSection(MiscPage, "Fling (выброс игроков за карту)")
-AddToggle(MiscPage, "Fling ВКЛ", "Fling")
-AddCycle(MiscPage, "Цель", "FlingTarget", {"Nearest", "All", "Murderer", "Sheriff"})
-AddSlider(MiscPage, "Радиус (studs)", "FlingRange", 5, 100)
-AddSlider(MiscPage, "Сила вращения", "FlingForce", 10000, 200000)
+AddSection(MovePage, "Скорость и прыжок")
+AddToggle(MovePage, "Speed Boost ВКЛ", "SpeedBoost")
+AddSlider(MovePage, "Скорость", "SpeedValue", 16, 300)
+AddToggle(MovePage, "Jump Boost ВКЛ", "JumpBoost")
+AddSlider(MovePage, "Прыжок", "JumpValue", 50, 500)
+AddToggle(MovePage, "Бесконечный прыжок", "InfiniteJump")
 
--- СОЗДАНИЕ ESP
+AddSection(MovePage, "Полёт")
+AddToggle(MovePage, "Fly ВКЛ (WASD + Space/Shift)", "Fly", function()
+    if Settings.Fly then
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if hrp and not hrp:FindFirstChild("LoScriptFly") then
+            local bv = Instance.new("BodyVelocity")
+            bv.Name = "LoScriptFly"
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bv.Velocity = Vector3.zero
+            bv.Parent = hrp
+        end
+    else
+        local char = LocalPlayer.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            local bv = hrp:FindFirstChild("LoScriptFly")
+            if bv then bv:Destroy() end
+        end
+    end
+end)
+AddSlider(MovePage, "Скорость полёта", "FlySpeed", 10, 200)
+
+AddSection(MovePage, "Anti-Ragdoll")
+AddToggle(MovePage, "Anti-Ragdoll ВКЛ", "AntiRagdoll")
+
+AddSection(MovePage, "Телепорт к игроку")
+local selectedPlayerLabel = Instance.new("TextLabel")
+selectedPlayerLabel.Size = UDim2.new(1, 0, 0, 28)
+selectedPlayerLabel.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+selectedPlayerLabel.BorderSizePixel = 0
+selectedPlayerLabel.Text = "Цель: —"
+selectedPlayerLabel.TextColor3 = Color3.fromRGB(190, 190, 220)
+selectedPlayerLabel.Font = Enum.Font.GothamBold
+selectedPlayerLabel.TextSize = 12
+selectedPlayerLabel.Parent = MovePage
+Instance.new("UICorner", selectedPlayerLabel).CornerRadius = UDim.new(0, 6)
+
+local function updateSelectedPlayerLabel()
+    local p = getSelectedPlayer()
+    if not p then
+        selectedPlayerLabel.Text = "Цель: — (нет игроков)"
+    else
+        local role = playerRoles[p] or getRole(p)
+        local tag = "?"
+        if role == "Murderer" then tag = "🔪 M"
+        elseif role == "Innocent" then tag = "😇 I"
+        elseif role == "Sheriff" then tag = "👮 S" end
+        selectedPlayerLabel.Text = "Цель: " .. p.Name .. " [" .. tag .. "]"
+    end
+end
+
+local cyclePlayerBtn = Instance.new("TextButton")
+cyclePlayerBtn.Size = UDim2.new(1, 0, 0, 32)
+cyclePlayerBtn.BackgroundColor3 = Color3.fromRGB(27, 27, 36)
+cyclePlayerBtn.BorderSizePixel = 0
+cyclePlayerBtn.Text = "🔄 Выбрать игрока"
+cyclePlayerBtn.TextColor3 = Color3.fromRGB(190, 190, 220)
+cyclePlayerBtn.Font = Enum.Font.GothamBold
+cyclePlayerBtn.TextSize = 12
+cyclePlayerBtn.AutoButtonColor = false
+cyclePlayerBtn.Parent = MovePage
+Instance.new("UICorner", cyclePlayerBtn).CornerRadius = UDim.new(0, 6)
+
+cyclePlayerBtn.MouseButton1Click:Connect(function()
+    local names = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then table.insert(names, p.Name) end
+    end
+    if #names == 0 then return end
+    local idx = 1
+    for i, n in ipairs(names) do
+        if n == Settings.SelectedPlayer then idx = i break end
+    end
+    idx = idx % #names + 1
+    Settings.SelectedPlayer = names[idx]
+    updateSelectedPlayerLabel()
+end)
+
+AddButton(MovePage, "🚀 Телепорт к игроку", function()
+    local target = getSelectedPlayer()
+    if not target then return end
+    local tchar = target.Character
+    if not tchar then return end
+    local thrp = tchar:FindFirstChild("HumanoidRootPart")
+    if not thrp then return end
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHRP then return end
+    myHRP.CFrame = thrp.CFrame + Vector3.new(0, 3, 0)
+end)
+
+AddSection(MovePage, "Телепорт по карте")
+local spawnLabel = Instance.new("TextLabel")
+spawnLabel.Size = UDim2.new(1, 0, 0, 28)
+spawnLabel.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+spawnLabel.BorderSizePixel = 0
+spawnLabel.Text = "Спавн: —"
+spawnLabel.TextColor3 = Color3.fromRGB(190, 190, 220)
+spawnLabel.Font = Enum.Font.GothamBold
+spawnLabel.TextSize = 12
+spawnLabel.Parent = MovePage
+Instance.new("UICorner", spawnLabel).CornerRadius = UDim.new(0, 6)
+
+local function updateSpawnLabel()
+    local spawns = getMapSpawns()
+    if #spawns == 0 then
+        spawnLabel.Text = "Спавн: — (не найдено)"
+    else
+        if Settings.TeleportSpawnIndex > #spawns then Settings.TeleportSpawnIndex = 1 end
+        spawnLabel.Text = "Спавн: " .. Settings.TeleportSpawnIndex .. "/" .. #spawns
+    end
+end
+
+AddButton(MovePage, "📍 Следующий спавн", function()
+    local spawns = getMapSpawns()
+    if #spawns == 0 then return end
+    Settings.TeleportSpawnIndex = Settings.TeleportSpawnIndex % #spawns + 1
+    local sp = spawns[Settings.TeleportSpawnIndex]
+    if sp then
+        local myChar = LocalPlayer.Character
+        if not myChar then return end
+        local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+        if not myHRP then return end
+        myHRP.CFrame = CFrame.new(sp.Position + Vector3.new(0, 5, 0))
+        updateSpawnLabel()
+    end
+end)
+
+AddButton(MovePage, "🎲 Случайный спавн", function()
+    local spawns = getMapSpawns()
+    if #spawns == 0 then return end
+    local idx = math.random(1, #spawns)
+    Settings.TeleportSpawnIndex = idx
+    local sp = spawns[idx]
+    if sp then
+        local myChar = LocalPlayer.Character
+        if not myChar then return end
+        local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+        if not myHRP then return end
+        myHRP.CFrame = CFrame.new(sp.Position + Vector3.new(0, 5, 0))
+        updateSpawnLabel()
+    end
+end)
+
+-- ═══════════════ ВКЛАДКА COMBAT ═══════════════
+local CombatPage = tabPages["Combat"]
+AddSection(CombatPage, "Anti-Fling (защита от выброса)")
+AddToggle(CombatPage, "Anti-Fling ВКЛ", "AntiFling")
+
+AddSection(CombatPage, "Godmode")
+AddToggle(CombatPage, "Godmode ВКЛ (локально)", "Godmode")
+
+-- ═══════════════ ВКЛАДКА MISC ═══════════════
+local MiscPage = tabPages["Misc"]
+AddSection(MiscPage, "Fling (выброс игроков)")
+AddToggle(MiscPage, "Fling ВКЛ", "Fling")
+AddCycle(MiscPage, "Цель", "FlingTargetMode",
+    {"Selected", "Nearest", "All", "Murderer", "Sheriff"})
+AddCycle(MiscPage, "Тип флинга", "FlingType",
+    {"Spin", "CFrame", "Velocity", "Rapid"})
+AddSlider(MiscPage, "Радиус (studs)", "FlingRange", 5, 100)
+AddSlider(MiscPage, "Сила", "FlingForce", 10000, 200000)
+
+AddSection(MiscPage, "Освещение")
+AddToggle(MiscPage, "Fullbright", "Fullbright")
+AddToggle(MiscPage, "No Fog", "NoFog")
+
+AddSection(MiscPage, "Защита")
+AddToggle(MiscPage, "Anti-AFK", "AntiAFK")
+AddToggle(MiscPage, "Anti-Kick", "AntiKick")
+
+AddSection(MiscPage, "Конфиг")
+AddButton(MiscPage, "💾 Сохранить конфиг", function()
+    if not writefile then
+        Notify("writefile недоступен", RED_ERR)
+        return
+    end
+    local function serialize(v)
+        if typeof(v) == "Color3" then
+            return {__type = "Color3", R = v.R, G = v.G, B = v.B}
+        elseif type(v) == "boolean" or type(v) == "number" or type(v) == "string" then
+            return v
+        end
+        return nil
+    end
+    local data = {}
+    for k, v in pairs(Settings) do
+        local sv = serialize(v)
+        if sv ~= nil then data[k] = sv end
+    end
+    local ok, encoded = pcall(function() return HttpService:JSONEncode(data) end)
+    if ok then
+        pcall(function() writefile("LoScriptMM2_config.json", encoded) end)
+        Notify("Конфиг сохранён ✓", GREEN_OK)
+    else
+        Notify("Ошибка сохранения", RED_ERR)
+    end
+end, GREEN_OK)
+
+AddButton(MiscPage, "📂 Загрузить конфиг", function()
+    if not readfile then
+        Notify("readfile недоступен", RED_ERR)
+        return
+    end
+    local ok, content = pcall(function() return readfile("LoScriptMM2_config.json") end)
+    if not ok or not content or content == "" then
+        Notify("Конфиг не найден", RED_ERR)
+        return
+    end
+    local ok2, data = pcall(function() return HttpService:JSONDecode(content) end)
+    if ok2 and type(data) == "table" then
+        for k, v in pairs(data) do
+            if Settings[k] ~= nil then
+                if type(v) == "table" and v.__type == "Color3" then
+                    Settings[k] = Color3.new(v.R, v.G, v.B)
+                else
+                    Settings[k] = v
+                end
+            end
+        end
+        Notify("Конфиг загружен ✓", GREEN_OK)
+    else
+        Notify("Ошибка загрузки", RED_ERR)
+    end
+end, Color3.fromRGB(60, 120, 255))
+
+-- ═══════════════ ВКЛАДКА INFO ═══════════════
+local InfoPage = tabPages["Info"]
+AddSection(InfoPage, "Оверлеи")
+AddToggle(InfoPage, "Watermark", "Watermark", function()
+    WatermarkFrame.Visible = Settings.Watermark
+end)
+AddToggle(InfoPage, "Info HUD", "HUD", function()
+    HUDFrame.Visible = Settings.HUD
+end)
+AddToggle(InfoPage, "Player List", "ShowPlayerList", function()
+    PlayerListFrame.Visible = Settings.ShowPlayerList
+end)
+
+AddSection(InfoPage, "О скрипте")
+local aboutLabel = Instance.new("TextLabel")
+aboutLabel.Size = UDim2.new(1, 0, 0, 80)
+aboutLabel.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+aboutLabel.BorderSizePixel = 0
+aboutLabel.Text = "LoScriptMM2\nby Lolgame52\n\nXeno v1.4.0+"
+aboutLabel.TextColor3 = Color3.fromRGB(190, 190, 220)
+aboutLabel.Font = Enum.Font.GothamBold
+aboutLabel.TextSize = 12
+aboutLabel.TextWrapped = true
+aboutLabel.Parent = InfoPage
+Instance.new("UICorner", aboutLabel).CornerRadius = UDim.new(0, 6)
+
+-- ═══════════════ ESP ФУНКЦИИ ═══════════════
 local function createESP(player)
     if player == LocalPlayer or playerDrawings[player] then return end
     local Box = Drawing.new("Square")
@@ -763,7 +1274,6 @@ local function refreshBoxColor()
     for _, drawings in pairs(playerDrawings) do drawings.Box.Color = Settings.BoxColor end
 end
 
--- ПОИСК ПИСТОЛЕТА
 local function findDroppedGun()
     local function isGun(obj)
         if not obj:IsA("Tool") then return false end
@@ -784,7 +1294,17 @@ local function findDroppedGun()
     return nil
 end
 
--- АВТОПОДБОР ПИСТОЛЕТА
+local function findAnyDroppedTool()
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if obj:IsA("Tool") then
+            local n = obj.Name:lower()
+            if not n:find("fake") then return obj end
+        end
+    end
+    return nil
+end
+
+-- ═══════════════ AUTO-PICKUP ═══════════════
 local autoPickupBusy = false
 local lastPickupAttempt = 0
 
@@ -804,18 +1324,33 @@ end
 
 local function tryAutoPickup()
     if autoPickupBusy then return end
-    if not Settings.AutoPickup then return end
     if os.clock() - lastPickupAttempt < 0.5 then return end
+
+    local wantGun = Settings.AutoPickup
+    local wantAny = Settings.AutoPickupAll
+    if not wantGun and not wantAny then return end
+
     local char = LocalPlayer.Character
     if not char then return end
     local hrp = char:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
     local hum = char:FindFirstChild("Humanoid")
     if not hum or hum.Health <= 0 then return end
-    if hasWeapon() then return end
-    local gun = findDroppedGun()
-    if not gun then return end
-    local handle = gun:FindFirstChild("Handle")
+
+    local target
+    if wantGun then
+        if hasWeapon() then
+            -- если уже есть оружие, пропускаем gun-pickup
+        else
+            target = findDroppedGun()
+        end
+    end
+    if not target and wantAny then
+        target = findAnyDroppedTool()
+    end
+    if not target then return end
+
+    local handle = target:FindFirstChild("Handle")
     if not handle then return end
 
     autoPickupBusy = true
@@ -833,7 +1368,7 @@ local function tryAutoPickup()
     autoPickupBusy = false
 end
 
--- ОСНОВНОЙ ЦИКЛ ESP
+-- ═══════════════ ОСНОВНОЙ ЦИКЛ ESP ═══════════════
 RunService.RenderStepped:Connect(function()
     for k, v in pairs({
         ChamsMurdererColor = Settings.ChamsMurdererColor,
@@ -846,6 +1381,10 @@ RunService.RenderStepped:Connect(function()
             if k == "BoxColor" then refreshBoxColor()
             else refreshAllChams() end
         end
+    end
+
+    if fovCircle.Color ~= Settings.AimbotFOVColor then
+        fovCircle.Color = Settings.AimbotFOVColor
     end
 
     for _, player in ipairs(Players:GetPlayers()) do
@@ -971,7 +1510,7 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ЦИКЛ АВТОПОДБОРА
+-- ═══════════════ AUTO-PICKUP LOOP ═══════════════
 task.spawn(function()
     while true do
         task.wait(0.05)
@@ -979,9 +1518,17 @@ task.spawn(function()
     end
 end)
 
--- ═══════════════════════════════════════════════════════════
---  NOCLIP
--- ═══════════════════════════════════════════════════════════
+-- ═══════════════ PLAYER LIST / SPAWN LABEL LOOP ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        refreshPlayerList()
+        updateSelectedPlayerLabel()
+        updateSpawnLabel()
+    end
+end)
+
+-- ═══════════════ NOCLIP LOOP ═══════════════
 RunService.Stepped:Connect(function()
     if not LocalPlayer.Character then return end
     if Settings.Noclip then
@@ -993,9 +1540,151 @@ RunService.Stepped:Connect(function()
     end
 end)
 
--- ═══════════════════════════════════════════════════════════
---  FLING (выброс игроков)
--- ═══════════════════════════════════════════════════════════
+-- ═══════════════ SPEED / JUMP / ANTI-RAGDOLL LOOP ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        local char = LocalPlayer.Character
+        if char then
+            local hum = char:FindFirstChild("Humanoid")
+            if hum then
+                if Settings.SpeedBoost then
+                    hum.WalkSpeed = Settings.SpeedValue
+                end
+                if Settings.JumpBoost then
+                    hum.UseJumpPower = true
+                    hum.JumpPower = Settings.JumpValue
+                end
+                if Settings.AntiRagdoll then
+                    hum.PlatformStand = false
+                    pcall(function() hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+                end
+            end
+        end
+    end
+end)
+
+-- ═══════════════ FLY LOOP ═══════════════
+RunService.Heartbeat:Connect(function()
+    if not Settings.Fly then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local bv = hrp:FindFirstChild("LoScriptFly")
+    if not bv then return end
+
+    local cam = workspace.CurrentCamera
+    local dir = Vector3.zero
+    if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
+    if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
+    if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
+    if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
+    if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
+    if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then dir = dir - Vector3.new(0, 1, 0) end
+    bv.Velocity = dir * Settings.FlySpeed
+end)
+
+-- ═══════════════ INFINITE JUMP ═══════════════
+UserInputService.JumpRequest:Connect(function()
+    if not Settings.InfiniteJump then return end
+    local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid")
+    if hum then
+        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+    end
+end)
+
+-- ═══════════════ ANTI-FLING ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.05)
+        if Settings.AntiFling then
+            local char = LocalPlayer.Character
+            if char then
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    if hrp.AssemblyLinearVelocity.Magnitude > 300 then
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                    end
+                    if hrp.AssemblyAngularVelocity.Magnitude > 30 then
+                        hrp.AssemblyAngularVelocity = Vector3.zero
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ═══════════════ GODMODE ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        if Settings.Godmode then
+            local char = LocalPlayer.Character
+            if char then
+                local hum = char:FindFirstChild("Humanoid")
+                if hum then
+                    hum.MaxHealth = 1000000
+                    hum.Health = 1000000
+                end
+            end
+        end
+    end
+end)
+
+-- ═══════════════ FULLBRIGHT ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if Settings.Fullbright then
+            Lighting.Brightness = 2
+            Lighting.ClockTime = 14
+            Lighting.GlobalShadows = false
+            Lighting.EnvironmentDiffuseScale = 1
+            Lighting.EnvironmentSpecularScale = 1
+            Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+            Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+        end
+    end
+end)
+
+-- ═══════════════ NO FOG ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if Settings.NoFog then
+            Lighting.FogEnd = 100000
+            Lighting.FogStart = 100000
+        end
+    end
+end)
+
+-- ═══════════════ ANTI-AFK ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(15)
+        if Settings.AntiAFK then
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton1(Vector2.new(0, 0))
+            end)
+        end
+    end
+end)
+
+-- ═══════════════ ANTI-KICK ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.2)
+        if Settings.AntiKick then
+            pcall(function()
+                LocalPlayer.Kick = function() end
+            end)
+        end
+    end
+end)
+
+-- ═══════════════ FLING ═══════════════
 local flingBusy = false
 
 local function getFlingTargets()
@@ -1005,7 +1694,10 @@ local function getFlingTargets()
     local myHRP = myChar:FindFirstChild("HumanoidRootPart")
     if not myHRP then return targets end
 
-    if Settings.FlingTarget == "Nearest" then
+    if Settings.FlingTargetMode == "Selected" then
+        local p = getSelectedPlayer()
+        if p then table.insert(targets, p) end
+    elseif Settings.FlingTargetMode == "Nearest" then
         local nearest, nearestDist = nil, math.huge
         for _, p in ipairs(Players:GetPlayers()) do
             if p ~= LocalPlayer and p.Character then
@@ -1029,44 +1721,35 @@ local function getFlingTargets()
                     if d <= Settings.FlingRange then
                         local role = playerRoles[p] or getRole(p)
                         local include = false
-                        if Settings.FlingTarget == "All" then include = true
-                        elseif Settings.FlingTarget == "Murderer" and role == "Murderer" then include = true
-                        elseif Settings.FlingTarget == "Sheriff" and role == "Sheriff" then include = true end
+                        if Settings.FlingTargetMode == "All" then include = true
+                        elseif Settings.FlingTargetMode == "Murderer" and role == "Murderer" then include = true
+                        elseif Settings.FlingTargetMode == "Sheriff" and role == "Sheriff" then include = true end
                         if include then table.insert(targets, p) end
                     end
                 end
             end
         end
     end
-
     return targets
 end
 
-local function flingPlayer(targetPlayer)
-    if flingBusy then return end
-    flingBusy = true
-
+local function flingSpin(targetPlayer)
     local myChar = LocalPlayer.Character
-    if not myChar then flingBusy = false return end
+    if not myChar then return end
     local myHRP = myChar:FindFirstChild("HumanoidRootPart")
-    if not myHRP then flingBusy = false return end
+    if not myHRP then return end
     local myHum = myChar:FindFirstChild("Humanoid")
-    if not myHum then flingBusy = false return end
-
-    local targetChar = targetPlayer.Character
-    if not targetChar then flingBusy = false return end
-    local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
-    if not targetHRP then flingBusy = false return end
+    if not myHum then return end
+    local targetHRP = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not targetHRP then return end
 
     local savedCF = myHRP.CFrame
     local savedVel = myHRP.AssemblyLinearVelocity
     local savedPS = myHum.PlatformStand
 
-    -- Телепорт к цели
     myHRP.CFrame = targetHRP.CFrame + Vector3.new(0, 3, 0)
     myHum.PlatformStand = true
 
-    -- Раскрутка через BodyAngularVelocity
     local spin = Instance.new("BodyAngularVelocity")
     spin.AngularVelocity = Vector3.new(0, Settings.FlingForce, 0)
     spin.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
@@ -1075,38 +1758,94 @@ local function flingPlayer(targetPlayer)
 
     task.wait(0.5)
 
-    -- Очистка
     if spin then spin:Destroy() end
     if myHRP and myHRP.Parent and myHum and myHum.Health > 0 then
         myHRP.AssemblyAngularVelocity = Vector3.zero
         myHRP.CFrame = savedCF
         pcall(function() myHRP.AssemblyLinearVelocity = savedVel end)
     end
-    if myHum and myHum.Parent then
-        myHum.PlatformStand = savedPS
+    if myHum and myHum.Parent then myHum.PlatformStand = savedPS end
+end
+
+local function flingCFrame(targetPlayer)
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHRP then return end
+    local targetHRP = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not targetHRP then return end
+
+    local savedCF = myHRP.CFrame
+    local savedVel = myHRP.AssemblyLinearVelocity
+
+    for i = 1, 15 do
+        if not myHRP or not myHRP.Parent then break end
+        if not targetHRP or not targetHRP.Parent then break end
+        myHRP.CFrame = targetHRP.CFrame * CFrame.Angles(0, math.rad(i * 45), 0)
+        task.wait(0.02)
     end
 
+    if myHRP and myHRP.Parent then
+        myHRP.CFrame = savedCF
+        pcall(function() myHRP.AssemblyLinearVelocity = savedVel end)
+    end
+end
+
+local function flingVelocity(targetPlayer)
+    local targetHRP = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not targetHRP then return end
+    pcall(function() targetHRP:SetNetworkOwner(LocalPlayer) end)
+    local dir = (targetHRP.Position - LocalPlayer.Character.HumanoidRootPart.Position)
+    if dir.Magnitude < 0.1 then dir = Vector3.new(0, 1, 0) else dir = dir.Unit end
+    dir = dir + Vector3.new(0, 1, 0)
+    pcall(function() targetHRP.AssemblyLinearVelocity = dir * Settings.FlingForce end)
+    task.wait(0.3)
+end
+
+local function flingRapid(targetPlayer)
+    local myChar = LocalPlayer.Character
+    if not myChar then return end
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHRP then return end
+    local targetHRP = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if not targetHRP then return end
+    local savedCF = myHRP.CFrame
+    for i = 1, 20 do
+        if not myHRP or not myHRP.Parent then break end
+        if not targetHRP or not targetHRP.Parent then break end
+        myHRP.CFrame = targetHRP.CFrame * CFrame.new(0, 1, 0)
+        task.wait(0.01)
+    end
+    if myHRP and myHRP.Parent then myHRP.CFrame = savedCF end
+end
+
+local function flingPlayer(target)
+    if flingBusy then return end
+    flingBusy = true
+    pcall(function()
+        if Settings.FlingType == "Spin" then flingSpin(target)
+        elseif Settings.FlingType == "CFrame" then flingCFrame(target)
+        elseif Settings.FlingType == "Velocity" then flingVelocity(target)
+        elseif Settings.FlingType == "Rapid" then flingRapid(target)
+        end
+    end)
     flingBusy = false
 end
 
--- Цикл флинга
 task.spawn(function()
     while true do
         task.wait(0.5)
         if Settings.Fling and not flingBusy then
             local targets = getFlingTargets()
-            if #targets > 0 then
-                for _, target in ipairs(targets) do
-                    if Settings.Fling and not flingBusy then
-                        pcall(function() flingPlayer(target) end)
-                    end
-                end
+            for _, target in ipairs(targets) do
+                if not Settings.Fling or flingBusy then break end
+                pcall(function() flingPlayer(target) end)
             end
         end
     end
 end)
 
--- AIMBOT
+-- ═══════════════ AIMBOT ═══════════════
 local function getAimKeyPressed()
     for _, k in ipairs(AIM_KEYS) do
         if k.name == Settings.AimbotKeyName then
@@ -1124,28 +1863,64 @@ local function getPartForAim(char)
     else return char:FindFirstChild("HumanoidRootPart") end
 end
 
+local function getEquippedGun()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    for _, item in ipairs(char:GetChildren()) do
+        if item:IsA("Tool") then
+            local n = item.Name:lower()
+            if not n:find("fake") and (n:find("gun") or n:find("pistol") or n:find("revolver")) then
+                return item
+            end
+        end
+    end
+    return nil
+end
+
+local lastShotTime = 0
+local function tryAutoShoot()
+    if os.clock() - lastShotTime < 0.1 then return end
+    local gun = getEquippedGun()
+    if not gun then return end
+    pcall(function() if gun.Activate then gun:Activate() end end)
+    lastShotTime = os.clock()
+end
+
 RunService.RenderStepped:Connect(function()
     fovCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     fovCircle.Radius = Settings.AimbotFOV
     fovCircle.Visible = Settings.Aimbot and Settings.AimbotShowFOV
-    if not Settings.Aimbot then return end
-    if not getAimKeyPressed() then return end
+
+    if not Settings.Aimbot then
+        aimTargetLine.Visible = false
+        return
+    end
+    if not getAimKeyPressed() then
+        aimTargetLine.Visible = false
+        return
+    end
 
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
-    local bestTarget, bestPos, bestScore = nil, nil, math.huge
+    local bestTarget, bestPos, bestScreenPos, bestScore = nil, nil, nil, math.huge
 
     for _, player in ipairs(Players:GetPlayers()) do
         if player ~= LocalPlayer then
             local role = playerRoles[player] or getRole(player)
             local skip = false
             if Settings.AimbotIgnoreInnocent and role == "Innocent" then skip = true end
+            if Settings.AimbotTargetMode == "Selected" and player.Name ~= Settings.SelectedPlayer then skip = true end
+
             if not skip then
                 local char = player.Character
                 if char then
                     local hum = char:FindFirstChild("Humanoid")
                     local part = getPartForAim(char)
                     if hum and hum.Health > 0 and part then
-                        local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                        local aimPos = part.Position
+                        if Settings.AimbotPrediction then
+                            aimPos = aimPos + part.AssemblyLinearVelocity * Settings.AimbotPredictionFactor
+                        end
+                        local screenPos, onScreen = Camera:WorldToViewportPoint(aimPos)
                         if onScreen and screenPos.Z > 0 then
                             local delta = Vector2.new(screenPos.X - center.X, screenPos.Y - center.Y)
                             local dist = delta.Magnitude
@@ -1155,13 +1930,13 @@ RunService.RenderStepped:Connect(function()
                                     local params = RaycastParams.new()
                                     params.FilterType = Enum.RaycastFilterType.Exclude
                                     params.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
-                                    local dir = part.Position - Camera.CFrame.Position
+                                    local dir = aimPos - Camera.CFrame.Position
                                     local ray = workspace:Raycast(Camera.CFrame.Position, dir, params)
                                     if ray and not ray.Instance:IsDescendantOf(char) then visible = false end
                                 end
                                 if visible then
                                     local score
-                                    if Settings.AimbotTargetMode == "Nearest" then score = dist
+                                    if Settings.AimbotTargetMode == "Nearest" or Settings.AimbotTargetMode == "Selected" then score = dist
                                     elseif Settings.AimbotTargetMode == "Lowest HP" then score = hum.Health * 10
                                     else
                                         if role == "Murderer" then score = dist
@@ -1171,7 +1946,8 @@ RunService.RenderStepped:Connect(function()
                                     if score < bestScore then
                                         bestScore = score
                                         bestTarget = player
-                                        bestPos = part.Position
+                                        bestPos = aimPos
+                                        bestScreenPos = screenPos
                                     end
                                 end
                             end
@@ -1183,14 +1959,57 @@ RunService.RenderStepped:Connect(function()
     end
 
     if bestTarget and bestPos then
-        local screenPos = Camera:WorldToViewportPoint(bestPos)
-        local delta = Vector2.new(screenPos.X - center.X, screenPos.Y - center.Y)
+        local delta = Vector2.new(bestScreenPos.X - center.X, bestScreenPos.Y - center.Y)
         local smoothMul = (101 - Settings.AimbotSmooth) / 100
         mousemoverel(delta.X * smoothMul, delta.Y * smoothMul)
+
+        if Settings.AimbotTargetLine then
+            aimTargetLine.Visible = true
+            aimTargetLine.From = center
+            aimTargetLine.To = Vector2.new(bestScreenPos.X, bestScreenPos.Y)
+            local role = playerRoles[bestTarget] or getRole(bestTarget)
+            aimTargetLine.Color = getChamsColorForRole(role)
+        else
+            aimTargetLine.Visible = false
+        end
+
+        if Settings.AimbotAutoShoot then tryAutoShoot() end
+    else
+        aimTargetLine.Visible = false
     end
 end)
 
--- ПЕРИОДИЧЕСКОЕ ОБНОВЛЕНИЕ CHAMS
+-- ═══════════════ TRIGGER BOT ═══════════════
+RunService.RenderStepped:Connect(function()
+    if not Settings.TriggerBot then return end
+    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    local hasTarget = false
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            local role = playerRoles[player] or getRole(player)
+            if not (Settings.AimbotIgnoreInnocent and role == "Innocent") then
+                local char = player.Character
+                if char then
+                    local hum = char:FindFirstChild("Humanoid")
+                    local head = char:FindFirstChild("Head")
+                    if hum and hum.Health > 0 and head then
+                        local sp, onScreen = Camera:WorldToViewportPoint(head.Position)
+                        if onScreen and sp.Z > 0 then
+                            local delta = Vector2.new(sp.X - center.X, sp.Y - center.Y)
+                            if delta.Magnitude <= Settings.TriggerBotFOV then
+                                hasTarget = true
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if hasTarget then tryAutoShoot() end
+end)
+
+-- ═══════════════ CHAMS LOOP ═══════════════
 task.spawn(function()
     while true do
         task.wait(0.5)
@@ -1202,7 +2021,93 @@ task.spawn(function()
     end
 end)
 
--- СОБЫТИЯ ИГРОКОВ
+-- ═══════════════ HUD UPDATE ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if Settings.HUD then
+            local myRole = getRole(LocalPlayer) or "?"
+            local roleStr = "?"
+            if myRole == "Innocent" then roleStr = "😇 Мирный"
+            elseif myRole == "Sheriff" then roleStr = "👮 Шериф"
+            elseif myRole == "Murderer" then roleStr = "🔪 Маньяк"
+            elseif LocalPlayer.Character then
+                -- getRole doesn't return for LocalPlayer, so inspect manually
+                local has = false
+                for _, item in ipairs(LocalPlayer.Character:GetChildren()) do
+                    if item:IsA("Tool") then
+                        local n = item.Name:lower()
+                        if n:find("knife") then roleStr = "🔪 Маньяк" has = true break
+                        elseif n:find("gun") or n:find("revolver") or n:find("pistol") then roleStr = "👮 Шериф" has = true break end
+                    end
+                end
+                if not has then roleStr = "😇 Мирный" end
+            end
+
+            local pCount, alive = 0, 0
+            for _, p in ipairs(Players:GetPlayers()) do
+                pCount = pCount + 1
+                if p.Character then
+                    local h = p.Character:FindFirstChild("Humanoid")
+                    if h and h.Health > 0 then alive = alive + 1 end
+                end
+            end
+
+            HUDLabel.Text = string.format("Игроков: %d\nЖивых: %d\nРоль: %s", pCount, alive, roleStr)
+        end
+    end
+end)
+
+-- ═══════════════ PLAYER LIST UPDATE ═══════════════
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if Settings.ShowPlayerList then
+            PlayerListFrame.Visible = true
+            for _, child in ipairs(PLContainer:GetChildren()) do
+                if child:IsA("Frame") then child:Destroy() end
+            end
+            local players = {}
+            for _, p in ipairs(Players:GetPlayers()) do table.insert(players, p) end
+            table.sort(players, function(a, b) return a.Name < b.Name end)
+            for i, p in ipairs(players) do
+                local role = playerRoles[p] or getRole(p)
+                local roleTag = "😇"
+                if role == "Murderer" then roleTag = "🔪"
+                elseif role == "Sheriff" then roleTag = "👮" end
+                local hp = "?"
+                if p.Character then
+                    local h = p.Character:FindFirstChild("Humanoid")
+                    if h then hp = math.floor(h.Health) end
+                end
+                local roleColor = getChamsColorForRole(role)
+                local row = Instance.new("Frame")
+                row.Size = UDim2.new(1, -5, 0, 26)
+                row.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+                row.BorderSizePixel = 0
+                row.LayoutOrder = i
+                row.Parent = PLContainer
+                Instance.new("UICorner", row).CornerRadius = UDim.new(0, 5)
+
+                local rl = Instance.new("TextLabel")
+                rl.Size = UDim2.new(1, -10, 1, 0)
+                rl.Position = UDim2.new(0, 5, 0, 0)
+                rl.BackgroundTransparency = 1
+                rl.Text = roleTag .. " " .. p.Name .. "  |  HP: " .. hp
+                rl.TextColor3 = roleColor
+                rl.Font = Enum.Font.GothamBold
+                rl.TextSize = 11
+                rl.TextXAlignment = Enum.TextXAlignment.Left
+                rl.Parent = row
+            end
+            PLContainer.CanvasSize = UDim2.fromOffset(0, PLLayout.AbsoluteContentSize.Y + 10)
+        else
+            PlayerListFrame.Visible = false
+        end
+    end
+end)
+
+-- ═══════════════ СОБЫТИЯ ИГРОКОВ ═══════════════
 for _, player in pairs(Players:GetPlayers()) do
     createESP(player)
     if player ~= LocalPlayer then
@@ -1221,6 +2126,7 @@ Players.PlayerAdded:Connect(function(player)
             updateChams(player)
         end)
     end
+    Notify("Игрок зашёл: " .. player.Name, Color3.fromRGB(60, 120, 255))
 end)
 
 Players.PlayerRemoving:Connect(function(player)
@@ -1229,6 +2135,10 @@ Players.PlayerRemoving:Connect(function(player)
         playerDrawings[player] = nil
     end
     playerRoles[player] = nil
+    if Settings.SelectedPlayer == player.Name then Settings.SelectedPlayer = "" end
 end)
 
-print("[LoScriptMM2] Загружено. Нажми " .. TOGGLE_KEY.Name .. " для открытия.")
+Notify("LoScriptMM2 загружен", ACCENT)
+Notify("Нажми " .. TOGGLE_KEY.Name .. " чтобы открыть меню", ACCENT)
+
+print("[LoScriptMM2 by Lolgame52] Загружено. Нажми " .. TOGGLE_KEY.Name .. " для открытия.")
