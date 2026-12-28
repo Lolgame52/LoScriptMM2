@@ -1,19 +1,22 @@
 --=========================================================--
---  MM2 GUI SHELL — Xeno                                    --
+--  MM2 GUI + ESP — Xeno                                    --
 --  Открытие/закрытие: LeftControl (левый Ctrl)             --
---  Функционал будет добавлен позже                          --
 --=========================================================--
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local CoreGui = game:GetService("CoreGui")
 
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
 -- ═══════════════ КОНФИГ ═══════════════
-local TOGGLE_KEY = Enum.KeyCode.LeftControl       -- ← клавиша открытия
-local ACCENT     = Color3.fromRGB(138, 43, 226)   -- фиолетовый акцент
-local BG_DARK    = Color3.fromRGB(18, 18, 22)     -- основной фон
-local BG_MID     = Color3.fromRGB(28, 28, 35)     -- фон тайтл-бара
+local TOGGLE_KEY = Enum.KeyCode.LeftControl
+local ACCENT     = Color3.fromRGB(138, 43, 226)
+local BG_DARK    = Color3.fromRGB(18, 18, 22)
+local BG_MID     = Color3.fromRGB(28, 28, 35)
 local TEXT_COLOR = Color3.fromRGB(240, 240, 240)
 local MUTED      = Color3.fromRGB(120, 120, 130)
 
@@ -120,19 +123,18 @@ Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 8)
 -- ═══════════════ ОБЛАСТЬ КОНТЕНТА ═══════════════
 local Content = Instance.new("Frame")
 Content.Name = "Content"
-Content.Size = UDim2.new(1, -20, 1, -65)
+Content.Size = UDim2.new(1, -20, 1, -105) -- уменьшили высоту, чтобы влезли вкладки
 Content.Position = UDim2.new(0, 10, 0, 55)
 Content.BackgroundTransparency = 1
 Content.Parent = MainFrame
 
-local Placeholder = Instance.new("TextLabel")
-Placeholder.Size = UDim2.new(1, 0, 1, 0)
-Placeholder.BackgroundTransparency = 1
-Placeholder.Text = "⚙  Здесь будет функционал скрипта"
-Placeholder.TextColor3 = MUTED
-Placeholder.Font = Enum.Font.Gotham
-Placeholder.TextSize = 14
-Placeholder.Parent = Content
+-- ═══════════════ НИЖНЯЯ ПАНЕЛЬ ВКЛАДОК ═══════════════
+local TabsFrame = Instance.new("Frame")
+TabsFrame.Name = "TabsFrame"
+TabsFrame.Size = UDim2.new(1, -20, 0, 40)
+TabsFrame.Position = UDim2.new(0, 10, 1, -50)
+TabsFrame.BackgroundTransparency = 1
+TabsFrame.Parent = MainFrame
 
 -- ═══════════════ ПЕРЕТАСКИВАНИЕ ОКНА ═══════════════
 do
@@ -209,6 +211,272 @@ end)
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if input.KeyCode == TOGGLE_KEY then
         toggleGUI()
+    end
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  СИСТЕМА ВКЛАДОК
+-- ═══════════════════════════════════════════════════════════
+local Pages = Instance.new("Folder")
+Pages.Name = "Pages"
+Pages.Parent = Content
+
+local function NewTab(text)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0.25, -3, 1, 0)
+    b.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+    b.BorderSizePixel = 0
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(190, 190, 200)
+    b.TextSize = 11
+    b.Font = Enum.Font.GothamBold
+    b.Parent = TabsFrame
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = b
+    return b
+end
+
+local function NewPage()
+    local p = Instance.new("ScrollingFrame")
+    p.Size = UDim2.fromScale(1, 1)
+    p.BackgroundTransparency = 1
+    p.BorderSizePixel = 0
+    p.ScrollBarThickness = 2
+    p.Visible = false
+    p.CanvasSize = UDim2.new()
+    p.Parent = Pages
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 5)
+    layout.Parent = p
+    layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+        p.CanvasSize = UDim2.fromOffset(0, layout.AbsoluteContentSize.Y + 8)
+    end)
+    return p
+end
+
+local ESPTab = NewTab("ESP")
+local AimTab = NewTab("Aim")
+local MoveTab = NewTab("Move")
+local MiscTab = NewTab("Misc")
+
+local ESPPage = NewPage()
+local AimPage = NewPage()
+local MovePage = NewPage()
+local MiscPage = NewPage()
+
+ESPPage.Visible = true
+
+local function Switch(page)
+    ESPPage.Visible = false
+    AimPage.Visible = false
+    MovePage.Visible = false
+    MiscPage.Visible = false
+    page.Visible = true
+end
+
+ESPTab.MouseButton1Click:Connect(function() Switch(ESPPage) end)
+AimTab.MouseButton1Click:Connect(function() Switch(AimPage) end)
+MoveTab.MouseButton1Click:Connect(function() Switch(MovePage) end)
+MiscTab.MouseButton1Click:Connect(function() Switch(MiscPage) end)
+
+-- ═══════════════════════════════════════════════════════════
+--  НАСТРОЙКИ (Глобальная таблица)
+-- ═══════════════════════════════════════════════════════════
+local Settings = {
+    ESP = false,
+    Box = false,
+    Name = false,
+    Distance = false,
+    Health = false,
+}
+
+-- ═══════════════ ПЕРЕКЛЮЧАТЕЛИ (TOGGLES) ═══════════════
+local function AddToggle(parent, text, setting)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -5, 0, 32)
+    button.BackgroundColor3 = Color3.fromRGB(27, 27, 36)
+    button.BorderSizePixel = 0
+    button.TextSize = 11
+    button.Font = Enum.Font.GothamBold
+    button.Parent = parent
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = button
+
+    local function Update()
+        button.Text = text .. ": " .. (Settings[setting] and "ON" or "OFF")
+        if Settings[setting] then
+            button.TextColor3 = Color3.fromRGB(100, 255, 140)
+        else
+            button.TextColor3 = Color3.fromRGB(180, 180, 190)
+        end
+    end
+
+    button.MouseButton1Click:Connect(function()
+        Settings[setting] = not Settings[setting]
+        Update()
+        if setting == "ESP" then
+            -- При выключении главного ESP скрываем все элементы
+            if not Settings.ESP then
+                for _, player in pairs(Players:GetPlayers()) do
+                    if player ~= LocalPlayer and playerDrawings[player] then
+                        for _, drawing in pairs(playerDrawings[player]) do
+                            drawing.Visible = false
+                        end
+                    end
+                end
+            end
+        end
+    end)
+    Update()
+    return button
+end
+
+AddToggle(ESPPage, "ESP", "ESP")
+AddToggle(ESPPage, "ESP BOX", "Box")
+AddToggle(ESPPage, "ESP NAME", "Name")
+AddToggle(ESPPage, "ESP DISTANCE", "Distance")
+AddToggle(ESPPage, "ESP HEALTH", "Health")
+
+-- ═══════════════════════════════════════════════════════════
+--  ЛОГИКА ESP (Отрисовка)
+-- ═══════════════════════════════════════════════════════════
+local playerDrawings = {}
+
+local function createESP(player)
+    if player == LocalPlayer then return end
+
+    local Box = Drawing.new("Square")
+    Box.Visible = false
+    Box.Filled = false
+    Box.Thickness = 1
+    Box.Color = Color3.fromRGB(255, 255, 255)
+
+    local NameTag = Drawing.new("Text")
+    NameTag.Visible = false
+    NameTag.Size = 13
+    NameTag.Center = true
+    NameTag.Color = Color3.fromRGB(255, 255, 255)
+
+    local DistanceTag = Drawing.new("Text")
+    DistanceTag.Visible = false
+    DistanceTag.Size = 12
+    DistanceTag.Center = true
+    DistanceTag.Color = Color3.fromRGB(200, 200, 200)
+
+    local HealthBar = Drawing.new("Line")
+    HealthBar.Visible = false
+    HealthBar.Thickness = 2
+    HealthBar.Color = Color3.fromRGB(0, 255, 0)
+
+    playerDrawings[player] = {
+        Box = Box,
+        Name = NameTag,
+        Distance = DistanceTag,
+        Health = HealthBar,
+    }
+end
+
+-- Создаём ESP для всех текущих игроков
+for _, player in pairs(Players:GetPlayers()) do
+    createESP(player)
+end
+
+-- Подключаемся к новым игрокам
+Players.PlayerAdded:Connect(function(player)
+    createESP(player)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    if playerDrawings[player] then
+        for _, drawing in pairs(playerDrawings[player]) do
+            drawing:Remove()
+        end
+        playerDrawings[player] = nil
+    end
+end)
+
+-- Основной цикл отрисовки
+RunService.RenderStepped:Connect(function()
+    if not Settings.ESP then
+        -- Если ESP выключен, скрываем все элементы
+        for _, drawings in pairs(playerDrawings) do
+            for _, drawing in pairs(drawings) do
+                drawing.Visible = false
+            end
+        end
+        return
+    end
+
+    for player, drawings in pairs(playerDrawings) do
+        if player ~= LocalPlayer and player.Character then
+            local character = player.Character
+            local rootPart = character:FindFirstChild("HumanoidRootPart")
+            local head = character:FindFirstChild("Head")
+            local humanoid = character:FindFirstChild("Humanoid")
+
+            if rootPart and head and humanoid and humanoid.Health > 0 then
+                local rootPos, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
+                local headPos = Camera:WorldToViewportPoint(head.Position)
+
+                if onScreen then
+                    -- Вычисляем размеры и позицию рамки
+                    local height = math.abs(headPos.Y - rootPos.Y) * 1.5
+                    local width = height * 0.6
+                    local boxPos = Vector2.new(rootPos.X - width / 2, rootPos.Y - height / 2)
+
+                    -- Рамка (Box)
+                    if Settings.Box then
+                        drawings.Box.Visible = true
+                        drawings.Box.Position = boxPos
+                        drawings.Box.Size = Vector2.new(width, height)
+                    else
+                        drawings.Box.Visible = false
+                    end
+
+                    -- Имя (Name)
+                    if Settings.Name then
+                        drawings.Name.Visible = true
+                        drawings.Name.Text = player.DisplayName
+                        drawings.Name.Position = Vector2.new(rootPos.X, boxPos.Y - 18)
+                    else
+                        drawings.Name.Visible = false
+                    end
+
+                    -- Дистанция (Distance)
+                    if Settings.Distance then
+                        drawings.Distance.Visible = true
+                        local dist = (Camera.CFrame.Position - rootPart.Position).Magnitude
+                        drawings.Distance.Text = math.floor(dist) .. " studs"
+                        drawings.Distance.Position = Vector2.new(rootPos.X, boxPos.Y + height + 4)
+                    else
+                        drawings.Distance.Visible = false
+                    end
+
+                    -- Здоровье (Health)
+                    if Settings.Health then
+                        drawings.Health.Visible = true
+                        local healthPercent = humanoid.Health / humanoid.MaxHealth
+                        drawings.Health.From = Vector2.new(boxPos.X + width + 4, boxPos.Y + height * (1 - healthPercent))
+                        drawings.Health.To = Vector2.new(boxPos.X + width + 4, boxPos.Y + height)
+                        drawings.Health.Color = Color3.fromRGB(255 * (1 - healthPercent), 255 * healthPercent, 0)
+                    else
+                        drawings.Health.Visible = false
+                    end
+                else
+                    -- Если игрок не на экране, скрываем все элементы
+                    for _, drawing in pairs(drawings) do
+                        drawing.Visible = false
+                    end
+                end
+            else
+                -- Если персонаж мёртв или отсутствует, скрываем элементы
+                for _, drawing in pairs(drawings) do
+                    drawing.Visible = false
+                end
+            end
+        end
     end
 end)
 
