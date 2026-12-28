@@ -1,7 +1,7 @@
 --=========================================================--
---  MM2 GUI SHELL — Xeno                                          --
---  Открытие/закрытие: RightShift (ПК)                          --
---  Функционал будет добавлен позже                              --
+--  MM2 GUI SHELL — Xeno                                    --
+--  Открытие/закрытие: LeftControl (левый Ctrl)             --
+--  Функционал будет добавлен позже                          --
 --=========================================================--
 
 local Players = game:GetService("Players")
@@ -10,7 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 
 -- ═══════════════ КОНФИГ ═══════════════
-local TOGGLE_KEY = Enum.KeyCode.RightShift
+local TOGGLE_KEY = Enum.KeyCode.LeftControl       -- ← клавиша открытия
 local ACCENT     = Color3.fromRGB(138, 43, 226)   -- фиолетовый акцент
 local BG_DARK    = Color3.fromRGB(18, 18, 22)     -- основной фон
 local BG_MID     = Color3.fromRGB(28, 28, 35)     -- фон тайтл-бара
@@ -66,7 +66,6 @@ local TitleCorner = Instance.new("UICorner")
 TitleCorner.CornerRadius = UDim.new(0, 12)
 TitleCorner.Parent = TitleBar
 
--- Закрываем нижние скругления тайтл-бара (делаем низ плоским)
 local TitleFlatBottom = Instance.new("Frame")
 TitleFlatBottom.Size = UDim2.new(1, 0, 0, 12)
 TitleFlatBottom.Position = UDim2.new(0, 0, 1, -12)
@@ -75,7 +74,6 @@ TitleFlatBottom.BorderSizePixel = 0
 TitleFlatBottom.ZIndex = 2
 TitleFlatBottom.Parent = TitleBar
 
--- Акцентная полоска снизу тайтл-бара
 local AccentLine = Instance.new("Frame")
 AccentLine.Size = UDim2.new(1, -20, 0, 2)
 AccentLine.Position = UDim2.new(0, 10, 1, -1)
@@ -84,7 +82,6 @@ AccentLine.BorderSizePixel = 0
 AccentLine.ZIndex = 3
 AccentLine.Parent = TitleBar
 
--- Точка-индикатор слева
 local Dot = Instance.new("Frame")
 Dot.Size = UDim2.new(0, 8, 0, 8)
 Dot.Position = UDim2.new(0, 16, 0.5, -4)
@@ -94,7 +91,6 @@ Dot.ZIndex = 3
 Dot.Parent = TitleBar
 Instance.new("UICorner", Dot).CornerRadius = UDim.new(1, 0)
 
--- Заголовок
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -80, 1, 0)
 Title.Position = UDim2.new(0, 32, 0, 0)
@@ -107,7 +103,6 @@ Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.ZIndex = 3
 Title.Parent = TitleBar
 
--- Кнопка закрытия
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 30, 0, 30)
 CloseBtn.Position = UDim2.new(1, -40, 0.5, -15)
@@ -201,7 +196,6 @@ end
 
 CloseBtn.MouseButton1Click:Connect(toggleGUI)
 
--- Ховер эффект кнопки закрытия
 CloseBtn.MouseEnter:Connect(function()
     TweenService:Create(CloseBtn, TweenInfo.new(0.12),
         { BackgroundColor3 = Color3.fromRGB(255, 80, 80) }):Play()
@@ -213,7 +207,6 @@ end)
 
 -- ═══════════════ КЛАВИША ОТКРЫТИЯ ═══════════════
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
     if input.KeyCode == TOGGLE_KEY then
         toggleGUI()
     end
