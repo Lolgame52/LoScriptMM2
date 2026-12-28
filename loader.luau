@@ -1390,20 +1390,27 @@ local function refreshBoxColor()
     for _, drawings in pairs(playerDrawings) do drawings.Box.Color = Settings.BoxColor end
 end
 
+-- ═══════════════ АВТОПОДБОР: ПОИСК ═══════════════
+local function isGunTool(obj)
+    if not obj:IsA("Tool") then return false end
+    local n = obj.Name:lower()
+    if n:find("fake") then return false end
+    return n:find("gun") or n:find("revolver") or n:find("pistol") or n:find("weapon") or n:find("shoot")
+end
+
 local function findDroppedGun()
-    local function isGun(obj)
-        if not obj:IsA("Tool") then return false end
-        local n = obj.Name:lower()
-        if n:find("fake") then return false end
-        return n:find("gun") or n:find("revolver") or n:find("pistol")
-    end
+    -- 1. Прямые дети workspace (самый частый случай)
     for _, obj in ipairs(workspace:GetChildren()) do
-        if isGun(obj) then return obj end
+        if isGunTool(obj) then return obj end
     end
+    -- 2. Внутри Folder/Model — включая мёртвых персонажей (труп с пистолетом)
     for _, child in ipairs(workspace:GetChildren()) do
-        if (child:IsA("Folder") or child:IsA("Model")) and not child:FindFirstChildOfClass("Humanoid") then
-            for _, obj in ipairs(child:GetChildren()) do
-                if isGun(obj) then return obj end
+        if child:IsA("Folder") or child:IsA("Model") then
+            local hum = child:FindFirstChildOfClass("Humanoid")
+            if not hum or hum.Health <= 0 then
+                for _, obj in ipairs(child:GetChildren()) do
+                    if isGunTool(obj) then return obj end
+                end
             end
         end
     end
@@ -1432,27 +1439,24 @@ end
 
 local autoPickupBusy = false
 local lastPickupAttempt = 0
+local pickupFailTarget = nil
+local pickupFailCount = 0
 
 local function hasWeapon()
+    -- Только пистолет блокирует подбор (нож не мешает)
     local char = LocalPlayer.Character
     if not char then return false end
     for _, item in ipairs(char:GetChildren()) do
-        if item:IsA("Tool") then
-            local n = item.Name:lower()
-            if n:find("gun") or n:find("revolver") or n:find("pistol") or n:find("knife") then
-                return true
-            end
-        end
+        if isGunTool(item) then return true end
     end
     return false
 end
 
 local function tryAutoPickup()
     if autoPickupBusy then return end
+    if not Settings.AutoPickup and not Settings.AutoPickupAll then return end
     if os.clock() - lastPickupAttempt < 0.5 then return end
-    local wantGun = Settings.AutoPickup
-    local wantAny = Settings.AutoPickupAll
-    if not wantGun and not wantAny then return end
+
     local char = LocalPlayer.Character
     if not char then return end
     local hrp = char:FindFirstChild("HumanoidRootPart")
@@ -1461,25 +1465,74 @@ local function tryAutoPickup()
     if not hum or hum.Health <= 0 then return end
 
     local target
-    if wantGun and not hasWeapon() then target = findDroppedGunCached() end
-    if not target and wantAny then target = findAnyDroppedTool() end
+    if Settings.AutoPickup and not hasWeapon() then
+        target = findDroppedGunCached()
+    end
+    if not target and Settings.AutoPickupAll then
+        target = findAnyDroppedTool()
+    end
     if not target then return end
 
-    local handle = target:FindFirstChild("Handle")
-    if not handle then return end
+    -- Защита от бесконечных попыток на "неподбираемом" пистолете
+    if target == pickupFailTarget then
+        pickupFailCount = pickupFailCount + 1
+        if pickupFailCount >= 5 then
+            lastPickupAttempt = os.clock() + 3
+            pickupFailCount = 0
+            pickupFailTarget = nil
+            return
+        end
+    else
+        pickupFailTarget = target
+        pickupFailCount = 0
+    end
+
+    local handle = target:FindFirstChild("Handle") or target:FindFirstChildWhichIsA("BasePart")
+    if not handle then
+        warn("[AutoPickup] Tool has no Handle: " .. target.Name)
+        return
+    end
 
     autoPickupBusy = true
     lastPickupAttempt = os.clock()
-    local savedCFrame = hrp.CFrame
-    local savedVelocity = hrp.AssemblyLinearVelocity
 
-    hrp.CFrame = CFrame.new(handle.Position + Vector3.new(0, 2, 0))
-    task.wait(0.12)
+    local savedCF = hrp.CFrame
+    local savedVel = hrp.AssemblyLinearVelocity
+    local savedAngVel = hrp.AssemblyAngularVelocity
+
+    print("[AutoPickup] Пытаюсь подобрать: " .. target.Name .. " @ " .. tostring(handle.Position))
+
+    local pickedUp = false
+    for i = 1, 5 do
+        if not target or not target.Parent then
+            pickedUp = true
+            break
+        end
+        if not hrp or not hrp.Parent then break end
+        if not handle or not handle.Parent then break end
+
+        -- Телепорт ПРЯМО в позицию пистолета (без +2 по Y — иначе Touched не срабатывает)
+        hrp.CFrame = CFrame.new(handle.Position)
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.AssemblyAngularVelocity = Vector3.zero
+
+        task.wait(0.08)
+    end
 
     if hrp and hrp.Parent then
-        hrp.CFrame = savedCFrame
-        pcall(function() hrp.AssemblyLinearVelocity = savedVelocity end)
+        hrp.CFrame = savedCF
+        pcall(function()
+            hrp.AssemblyLinearVelocity = savedVel
+            hrp.AssemblyAngularVelocity = savedAngVel
+        end)
     end
+
+    if pickedUp then
+        print("[AutoPickup] ✓ Подобрано!")
+        pickupFailTarget = nil
+        pickupFailCount = 0
+    end
+
     autoPickupBusy = false
 end
 
@@ -1998,12 +2051,7 @@ local function getEquippedGun()
     local char = LocalPlayer.Character
     if not char then return nil end
     for _, item in ipairs(char:GetChildren()) do
-        if item:IsA("Tool") then
-            local n = item.Name:lower()
-            if not n:find("fake") and (n:find("gun") or n:find("pistol") or n:find("revolver")) then
-                return item
-            end
-        end
+        if isGunTool(item) then return item end
     end
     return nil
 end
