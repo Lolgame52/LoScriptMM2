@@ -333,11 +333,14 @@ local Settings = {
     ChamsSheriffColor  = Color3.fromRGB(60, 120, 255),
     BoxColor = Color3.fromRGB(255, 255, 255),
 
-    -- Gun ESP (выпавший пистолет)
+    -- Gun ESP
     GunESP = false,
     GunESPColor = Color3.fromRGB(255, 200, 50),
 
-    -- AIMBOT
+    -- AutoPickup
+    AutoPickup = false,
+
+    -- AIM
     Aimbot = false,
     AimbotShowFOV = true,
     AimbotFOV = 120,
@@ -349,7 +352,6 @@ local Settings = {
     AimbotKeyName = "RMB",
 }
 
--- Словарь клавиш для AIM
 local AIM_KEYS = {
     {name = "RMB",   isMouse = true,  value = Enum.UserInputType.MouseButton2},
     {name = "LMB",   isMouse = true,  value = Enum.UserInputType.MouseButton1},
@@ -599,11 +601,12 @@ local function AddColorRow(parent, labelText, setting)
 end
 
 -- ═══════════════════════════════════════════════════════════
---  ПЕРЕМЕННЫЕ ДЛЯ РОЛЕЙ И DRAWING (создаются заранее)
+--  DRAWING-ОБЪЕКТЫ
 -- ═══════════════════════════════════════════════════════════
 local playerRoles = {}
 local playerDrawings = {}
 local lastColorState = {}
+
 local gunDrawings = {
     Box = Drawing.new("Square"),
     Label = Drawing.new("Text"),
@@ -635,7 +638,7 @@ fovCircle.Color = ACCENT
 fovCircle.Visible = false
 
 -- ═══════════════════════════════════════════════════════════
---  ОПРЕДЕЛЕНИЕ РОЛИ
+--  РОЛИ
 -- ═══════════════════════════════════════════════════════════
 local function getRole(player)
     if not player or player == LocalPlayer then return nil end
@@ -748,6 +751,7 @@ AddColorRow(ESPPage, "👮 Шериф:", "ChamsSheriffColor")
 
 AddSection(ESPPage, "Выпавший пистолет")
 AddToggle(ESPPage, "Gun ESP ВКЛ", "GunESP")
+AddToggle(ESPPage, "⚡ Автоподбор пистолета", "AutoPickup")
 AddColorRow(ESPPage, "Цвет маркера:", "GunESPColor")
 
 AddSection(ESPPage, "Цвет рамки игрока")
@@ -790,7 +794,7 @@ for _, name in ipairs({"Move", "Misc"}) do
 end
 
 -- ═══════════════════════════════════════════════════════════
---  ФУНКЦИЯ СОЗДАНИЯ ESP ДЛЯ ИГРОКА
+--  СОЗДАНИЕ ESP ДЛЯ ИГРОКА
 -- ═══════════════════════════════════════════════════════════
 local function createESP(player)
     if player == LocalPlayer or playerDrawings[player] then return end
@@ -838,25 +842,20 @@ end
 --  ПОИСК ВЫПАВШЕГО ПИСТОЛЕТА
 -- ═══════════════════════════════════════════════════════════
 local function findDroppedGun()
-    -- Прямые дети workspace (выпавшие Tool)
-    for _, obj in ipairs(workspace:GetChildren()) do
-        if obj:IsA("Tool") then
-            local n = obj.Name:lower()
-            if n:find("gun") or n:find("revolver") or n:find("pistol") then
-                return obj
-            end
-        end
+    local function isGun(obj)
+        if not obj:IsA("Tool") then return false end
+        local n = obj.Name:lower()
+        if n:find("fake") then return false end
+        return n:find("gun") or n:find("revolver") or n:find("pistol")
     end
-    -- В папках/моделях (не персонажи)
+
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if isGun(obj) then return obj end
+    end
     for _, child in ipairs(workspace:GetChildren()) do
         if (child:IsA("Folder") or child:IsA("Model")) and not child:FindFirstChildOfClass("Humanoid") then
             for _, obj in ipairs(child:GetChildren()) do
-                if obj:IsA("Tool") then
-                    local n = obj.Name:lower()
-                    if n:find("gun") or n:find("revolver") or n:find("pistol") then
-                        return obj
-                    end
-                end
+                if isGun(obj) then return obj end
             end
         end
     end
@@ -864,10 +863,69 @@ local function findDroppedGun()
 end
 
 -- ═══════════════════════════════════════════════════════════
+--  АВТОПОДБОР ПИСТОЛЕТА
+-- ═══════════════════════════════════════════════════════════
+local autoPickupBusy = false
+local lastPickupAttempt = 0
+
+local function hasWeapon()
+    local char = LocalPlayer.Character
+    if not char then return false end
+    for _, item in ipairs(char:GetChildren()) do
+        if item:IsA("Tool") then
+            local n = item.Name:lower()
+            if n:find("gun") or n:find("revolver") or n:find("pistol") or n:find("knife") then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function tryAutoPickup()
+    if autoPickupBusy then return end
+    if not Settings.AutoPickup then return end
+    if os.clock() - lastPickupAttempt < 0.5 then return end
+
+    local char = LocalPlayer.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local hum = char:FindFirstChild("Humanoid")
+    if not hum or hum.Health <= 0 then return end
+    if hasWeapon() then return end
+
+    local gun = findDroppedGun()
+    if not gun then return end
+    local handle = gun:FindFirstChild("Handle")
+    if not handle then return end
+
+    autoPickupBusy = true
+    lastPickupAttempt = os.clock()
+
+    local savedCFrame = hrp.CFrame
+    local savedVelocity = hrp.AssemblyLinearVelocity
+
+    -- Телепорт к пистолету
+    hrp.CFrame = CFrame.new(handle.Position + Vector3.new(0, 2, 0))
+
+    -- Ждём пару кадров, чтобы сработал touch-пикап на сервере
+    task.wait(0.12)
+
+    -- Возвращаемся на место
+    if hrp and hrp.Parent then
+        hrp.CFrame = savedCFrame
+        pcall(function() hrp.AssemblyLinearVelocity = savedVelocity end)
+    end
+
+    autoPickupBusy = false
+end
+
+-- ═══════════════════════════════════════════════════════════
 --  ОСНОВНОЙ ЦИКЛ ESP (RenderStepped)
 -- ═══════════════════════════════════════════════════════════
 RunService.RenderStepped:Connect(function()
-    -- Трекинг изменения цветов
+    -- Трекинг цветов
     for k, v in pairs({
         ChamsMurdererColor = Settings.ChamsMurdererColor,
         ChamsInnocentColor = Settings.ChamsInnocentColor,
@@ -884,7 +942,7 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- Автосоздание ESP для новых игроков
+    -- Автосоздание ESP
     for _, player in ipairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and not playerDrawings[player] then
             createESP(player)
@@ -999,7 +1057,6 @@ RunService.RenderStepped:Connect(function()
                     gunDrawings.Distance.Position = Vector2.new(screenPos.X, screenPos.Y + boxSize / 2 + 4)
                     gunDrawings.Distance.Color = color
 
-                    -- Линия от центра экрана
                     gunDrawings.Line.Visible = true
                     gunDrawings.Line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
                     gunDrawings.Line.To = Vector2.new(screenPos.X, screenPos.Y)
@@ -1031,7 +1088,17 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ═══════════════════════════════════════════════════════════
---  AIMBOT (RenderStepped)
+--  ЦИКЛ АВТОПОДБОРА (отдельный, чтобы не грузить RenderStepped)
+-- ═══════════════════════════════════════════════════════════
+task.spawn(function()
+    while true do
+        task.wait(0.05)
+        tryAutoPickup()
+    end
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  AIMBOT
 -- ═══════════════════════════════════════════════════════════
 local function getAimKeyPressed()
     for _, k in ipairs(AIM_KEYS) do
@@ -1057,14 +1124,12 @@ local function getPartForAim(char)
 end
 
 RunService.RenderStepped:Connect(function()
-    -- FOV circle
     fovCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     fovCircle.Radius = Settings.AimbotFOV
     fovCircle.Visible = Settings.Aimbot and Settings.AimbotShowFOV
 
     if not Settings.Aimbot then return end
     if not getAimKeyPressed() then return end
-    if not type(mousemoverel) == "function" then return end
 
     local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     local bestTarget, bestPos, bestScore = nil, nil, math.huge
@@ -1088,7 +1153,6 @@ RunService.RenderStepped:Connect(function()
                             local delta = Vector2.new(screenPos.X - center.X, screenPos.Y - center.Y)
                             local dist = delta.Magnitude
                             if dist <= Settings.AimbotFOV then
-                                -- Wall check
                                 local visible = true
                                 if Settings.AimbotWallCheck then
                                     local params = RaycastParams.new()
@@ -1101,13 +1165,12 @@ RunService.RenderStepped:Connect(function()
                                     end
                                 end
                                 if visible then
-                                    -- Score
                                     local score
                                     if Settings.AimbotTargetMode == "Nearest" then
                                         score = dist
                                     elseif Settings.AimbotTargetMode == "Lowest HP" then
                                         score = hum.Health * 10
-                                    else -- Murderer
+                                    else
                                         if role == "Murderer" then
                                             score = dist
                                         elseif role == "Sheriff" then
