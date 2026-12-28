@@ -62,7 +62,6 @@ TitleBar.Size = UDim2.new(1, 0, 0, 45)
 TitleBar.BackgroundColor3 = BG_MID
 TitleBar.BorderSizePixel = 0
 TitleBar.Parent = MainFrame
-
 Instance.new("UICorner", TitleBar).CornerRadius = UDim.new(0, 12)
 
 local TitleFlatBottom = Instance.new("Frame")
@@ -200,7 +199,7 @@ local function toggleGUI()
         MainFrame.Size = UDim2.new(0, 0, 0, 0)
         MainFrame.Visible = true
         TweenService:Create(MainFrame, OPEN_INFO, {
-            Size = UDim2.new(0, 620, 0, 460)
+            Size = UDim2.new(0, 640, 0, 480)
         }):Play()
     else
         local tween = TweenService:Create(MainFrame, CLOSE_INFO, {
@@ -322,18 +321,43 @@ SwitchTab("ESP")
 --  НАСТРОЙКИ
 -- ═══════════════════════════════════════════════════════════
 local Settings = {
+    -- ESP
     ESP = false,
     Box = false,
     Name = false,
     Distance = false,
     Health = false,
     Chams = false,
-    -- Цвета по ролям
-    ChamsMurdererColor = Color3.fromRGB(255, 60, 60),   -- красный
-    ChamsInnocentColor = Color3.fromRGB(80, 255, 120),  -- зелёный
-    ChamsSheriffColor  = Color3.fromRGB(60, 120, 255),  -- синий
-    -- Цвет бокса
+    ChamsMurdererColor = Color3.fromRGB(255, 60, 60),
+    ChamsInnocentColor = Color3.fromRGB(80, 255, 120),
+    ChamsSheriffColor  = Color3.fromRGB(60, 120, 255),
     BoxColor = Color3.fromRGB(255, 255, 255),
+
+    -- Gun ESP (выпавший пистолет)
+    GunESP = false,
+    GunESPColor = Color3.fromRGB(255, 200, 50),
+
+    -- AIMBOT
+    Aimbot = false,
+    AimbotShowFOV = true,
+    AimbotFOV = 120,
+    AimbotSmooth = 30,
+    AimbotPart = "Head",
+    AimbotTargetMode = "Nearest",
+    AimbotWallCheck = true,
+    AimbotIgnoreInnocent = false,
+    AimbotKeyName = "RMB",
+}
+
+-- Словарь клавиш для AIM
+local AIM_KEYS = {
+    {name = "RMB",   isMouse = true,  value = Enum.UserInputType.MouseButton2},
+    {name = "LMB",   isMouse = true,  value = Enum.UserInputType.MouseButton1},
+    {name = "Shift", isMouse = false, value = Enum.KeyCode.LeftShift},
+    {name = "Ctrl",  isMouse = false, value = Enum.KeyCode.LeftControl},
+    {name = "Alt",   isMouse = false, value = Enum.KeyCode.LeftAlt},
+    {name = "E",     isMouse = false, value = Enum.KeyCode.E},
+    {name = "Q",     isMouse = false, value = Enum.KeyCode.Q},
 }
 
 -- ═══════════════════════════════════════════════════════════
@@ -391,14 +415,123 @@ local function AddToggle(parent, text, setting, callback)
     return button
 end
 
+local function AddSlider(parent, text, setting, min, max, callback)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, 0, 0, 42)
+    frame.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+    frame.BorderSizePixel = 0
+    frame.Parent = parent
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 6)
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -60, 0, 16)
+    lbl.Position = UDim2.new(0, 10, 0, 4)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = Color3.fromRGB(190, 190, 200)
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 11
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = frame
+
+    local valLbl = Instance.new("TextLabel")
+    valLbl.Size = UDim2.new(0, 50, 0, 16)
+    valLbl.Position = UDim2.new(1, -55, 0, 4)
+    valLbl.BackgroundTransparency = 1
+    valLbl.Text = tostring(Settings[setting])
+    valLbl.TextColor3 = ACCENT
+    valLbl.Font = Enum.Font.GothamBold
+    valLbl.TextSize = 11
+    valLbl.TextXAlignment = Enum.TextXAlignment.Right
+    valLbl.Parent = frame
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.new(1, -20, 0, 6)
+    track.Position = UDim2.new(0, 10, 0, 28)
+    track.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+    track.BorderSizePixel = 0
+    track.Parent = frame
+    Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+
+    local fill = Instance.new("Frame")
+    local pct0 = math.clamp((Settings[setting] - min) / (max - min), 0, 1)
+    fill.Size = UDim2.new(pct0, 0, 1, 0)
+    fill.BackgroundColor3 = ACCENT
+    fill.BorderSizePixel = 0
+    fill.Parent = track
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+    local dragging = false
+    local function update(input)
+        local pos = track.AbsolutePosition.X
+        local size = track.AbsoluteSize.X
+        local pct = math.clamp((input.Position.X - pos) / size, 0, 1)
+        local value = math.floor(min + (max - min) * pct + 0.5)
+        Settings[setting] = value
+        fill.Size = UDim2.new(pct, 0, 1, 0)
+        valLbl.Text = tostring(value)
+        if callback then callback() end
+    end
+
+    track.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            update(input)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            update(input)
+        end
+    end)
+
+    return frame
+end
+
+local function AddCycle(parent, text, setting, options, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, 0, 0, 32)
+    button.BackgroundColor3 = Color3.fromRGB(27, 27, 36)
+    button.BorderSizePixel = 0
+    button.TextSize = 12
+    button.Font = Enum.Font.GothamBold
+    button.TextColor3 = Color3.fromRGB(190, 190, 220)
+    button.AutoButtonColor = false
+    button.Parent = parent
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 6)
+
+    local idx = 1
+    for i, opt in ipairs(options) do
+        if opt == Settings[setting] then idx = i break end
+    end
+
+    local function update()
+        button.Text = text .. ": " .. tostring(Settings[setting])
+    end
+    update()
+
+    button.MouseButton1Click:Connect(function()
+        idx = idx % #options + 1
+        Settings[setting] = options[idx]
+        update()
+        if callback then callback() end
+    end)
+    return button
+end
+
 local COLOR_PALETTE = {
     { name = "Red",    color = Color3.fromRGB(255, 60, 60) },
     { name = "Blue",   color = Color3.fromRGB(60, 120, 255) },
     { name = "White",  color = Color3.fromRGB(255, 255, 255) },
     { name = "Green",  color = Color3.fromRGB(80, 255, 120) },
     { name = "Yellow", color = Color3.fromRGB(255, 230, 60) },
+    { name = "Orange", color = Color3.fromRGB(255, 200, 50) },
     { name = "Purple", color = Color3.fromRGB(180, 80, 255) },
-    { name = "Orange", color = Color3.fromRGB(255, 150, 40) },
     { name = "Pink",   color = Color3.fromRGB(255, 120, 200) },
 }
 
@@ -438,11 +571,7 @@ local function AddColorRow(parent, labelText, setting)
         for _, c in ipairs(COLOR_PALETTE) do
             local btn = buttons[c.name]
             if btn then
-                if Settings[setting] == c.color then
-                    btn.BorderSizePixel = 2
-                else
-                    btn.BorderSizePixel = 0
-                end
+                btn.BorderSizePixel = (Settings[setting] == c.color) and 2 or 0
             end
         end
     end
@@ -470,55 +599,43 @@ local function AddColorRow(parent, labelText, setting)
 end
 
 -- ═══════════════════════════════════════════════════════════
---  ВКЛАДКА ESP
+--  ПЕРЕМЕННЫЕ ДЛЯ РОЛЕЙ И DRAWING (создаются заранее)
 -- ═══════════════════════════════════════════════════════════
-local ESPPage = tabPages["ESP"]
+local playerRoles = {}
+local playerDrawings = {}
+local lastColorState = {}
+local gunDrawings = {
+    Box = Drawing.new("Square"),
+    Label = Drawing.new("Text"),
+    Distance = Drawing.new("Text"),
+    Line = Drawing.new("Line"),
+}
+gunDrawings.Box.Filled = false
+gunDrawings.Box.Thickness = 2
+gunDrawings.Box.Visible = false
 
-AddSection(ESPPage, "Основное")
-AddToggle(ESPPage, "ESP ВКЛ", "ESP")
-AddToggle(ESPPage, "Бокс (рамка)", "Box")
-AddToggle(ESPPage, "Имя игрока", "Name")
-AddToggle(ESPPage, "Дистанция", "Distance")
-AddToggle(ESPPage, "Здоровье", "Health")
+gunDrawings.Label.Size = 14
+gunDrawings.Label.Center = true
+gunDrawings.Label.Outline = true
+gunDrawings.Label.Visible = false
 
-AddSection(ESPPage, "Подсветка по ролям (Chams)")
-AddToggle(ESPPage, "Chams ВКЛ", "Chams", function()
-    if not Settings.Chams then
-        -- Выключаем — убираем все Highlight
-        for _, player in pairs(Players:GetPlayers()) do
-            if player ~= LocalPlayer and player.Character then
-                local old = player.Character:FindFirstChild("LoScriptHighlight")
-                if old then old:Destroy() end
-            end
-        end
-    else
-        refreshAllChams()
-    end
-end)
+gunDrawings.Distance.Size = 12
+gunDrawings.Distance.Center = true
+gunDrawings.Distance.Outline = true
+gunDrawings.Distance.Visible = false
 
-AddColorRow(ESPPage, "🔪 Маньяк (Murderer):", "ChamsMurdererColor")
-AddColorRow(ESPPage, "😇 Мирный (Innocent):", "ChamsInnocentColor")
-AddColorRow(ESPPage, "👮 Шериф (Sheriff):", "ChamsSheriffColor")
+gunDrawings.Line.Thickness = 1.5
+gunDrawings.Line.Visible = false
 
-AddSection(ESPPage, "Цвет рамки")
-AddColorRow(ESPPage, "Цвет бокса:", "BoxColor")
-
--- ═══════════════════════════════════════════════════════════
---  ПЛЕЙСХОЛДЕРЫ
--- ═══════════════════════════════════════════════════════════
-for _, name in ipairs({"Aim", "Move", "Misc"}) do
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, 0, 0, 40)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = "⚙  Функционал будет добавлен позже"
-    lbl.TextColor3 = Color3.fromRGB(120, 120, 130)
-    lbl.Font = Enum.Font.Gotham
-    lbl.TextSize = 13
-    lbl.Parent = tabPages[name]
-end
+local fovCircle = Drawing.new("Circle")
+fovCircle.Thickness = 2
+fovCircle.NumSides = 60
+fovCircle.Filled = false
+fovCircle.Color = ACCENT
+fovCircle.Visible = false
 
 -- ═══════════════════════════════════════════════════════════
---  ОПРЕДЕЛЕНИЕ РОЛИ (по оружию в инвентаре)
+--  ОПРЕДЕЛЕНИЕ РОЛИ
 -- ═══════════════════════════════════════════════════════════
 local function getRole(player)
     if not player or player == LocalPlayer then return nil end
@@ -528,7 +645,6 @@ local function getRole(player)
         for _, item in ipairs(container:GetChildren()) do
             if item:IsA("Tool") then
                 local n = item.Name:lower()
-                -- Исключаем фейковые предметы
                 if not n:find("fake") then
                     if n:find("knife") then
                         return "Murderer"
@@ -543,7 +659,6 @@ local function getRole(player)
 
     local char = player.Character
     local backpack = player:FindFirstChild("Backpack")
-
     return checkContainer(char) or checkContainer(backpack) or "Innocent"
 end
 
@@ -558,10 +673,8 @@ local function getChamsColorForRole(role)
 end
 
 -- ═══════════════════════════════════════════════════════════
---  CHAMS (Highlight по роли)
+--  CHAMS
 -- ═══════════════════════════════════════════════════════════
-local playerRoles = {}
-
 local function updateChams(player)
     if player == LocalPlayer then return end
     local char = player.Character
@@ -579,7 +692,6 @@ local function updateChams(player)
 
     local existing = char:FindFirstChild("LoScriptHighlight")
     if existing then
-        -- Обновляем цвет, если роль или настройки изменились
         existing.FillColor = color
         existing.OutlineColor = color
         existing.OutlineTransparency = 0.3
@@ -595,7 +707,7 @@ local function updateChams(player)
     end
 end
 
-function refreshAllChams()
+local function refreshAllChams()
     if not Settings.Chams then return end
     for _, player in pairs(Players:GetPlayers()) do
         if player ~= LocalPlayer then
@@ -605,12 +717,83 @@ function refreshAllChams()
 end
 
 -- ═══════════════════════════════════════════════════════════
---  ЛОГИКА ESP (Drawing)
+--  ВКЛАДКА ESP
 -- ═══════════════════════════════════════════════════════════
-local playerDrawings = {}
+local ESPPage = tabPages["ESP"]
 
+AddSection(ESPPage, "Основное")
+AddToggle(ESPPage, "ESP ВКЛ", "ESP")
+AddToggle(ESPPage, "Бокс (рамка)", "Box")
+AddToggle(ESPPage, "Имя игрока", "Name")
+AddToggle(ESPPage, "Дистанция", "Distance")
+AddToggle(ESPPage, "Здоровье", "Health")
+
+AddSection(ESPPage, "Подсветка по ролям (Chams)")
+AddToggle(ESPPage, "Chams ВКЛ", "Chams", function()
+    if not Settings.Chams then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                local old = player.Character:FindFirstChild("LoScriptHighlight")
+                if old then old:Destroy() end
+            end
+        end
+    else
+        refreshAllChams()
+    end
+end)
+
+AddColorRow(ESPPage, "🔪 Маньяк:", "ChamsMurdererColor")
+AddColorRow(ESPPage, "😇 Мирный:", "ChamsInnocentColor")
+AddColorRow(ESPPage, "👮 Шериф:", "ChamsSheriffColor")
+
+AddSection(ESPPage, "Выпавший пистолет")
+AddToggle(ESPPage, "Gun ESP ВКЛ", "GunESP")
+AddColorRow(ESPPage, "Цвет маркера:", "GunESPColor")
+
+AddSection(ESPPage, "Цвет рамки игрока")
+AddColorRow(ESPPage, "Цвет бокса:", "BoxColor")
+
+-- ═══════════════════════════════════════════════════════════
+--  ВКЛАДКА AIM
+-- ═══════════════════════════════════════════════════════════
+local AimPage = tabPages["Aim"]
+
+AddSection(AimPage, "Основное")
+AddToggle(AimPage, "Aimbot ВКЛ", "Aimbot")
+AddToggle(AimPage, "Показать FOV", "AimbotShowFOV")
+AddSlider(AimPage, "FOV радиус (px)", "AimbotFOV", 20, 500)
+AddSlider(AimPage, "Плавность (1=резко)", "AimbotSmooth", 1, 100)
+
+AddSection(AimPage, "Наведение")
+AddCycle(AimPage, "Часть тела", "AimbotPart", {"Head", "Torso", "Root"})
+AddCycle(AimPage, "Клавиша активации", "AimbotKeyName",
+    {"RMB", "LMB", "Shift", "Ctrl", "Alt", "E", "Q"})
+
+AddSection(AimPage, "Цели")
+AddCycle(AimPage, "Режим цели", "AimbotTargetMode",
+    {"Nearest", "Lowest HP", "Murderer"})
+AddToggle(AimPage, "Проверка стен", "AimbotWallCheck")
+AddToggle(AimPage, "Игнорировать мирных", "AimbotIgnoreInnocent")
+
+-- ═══════════════════════════════════════════════════════════
+--  ПЛЕЙСХОЛДЕРЫ
+-- ═══════════════════════════════════════════════════════════
+for _, name in ipairs({"Move", "Misc"}) do
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, 0, 0, 40)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "⚙  Функционал будет добавлен позже"
+    lbl.TextColor3 = Color3.fromRGB(120, 120, 130)
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 13
+    lbl.Parent = tabPages[name]
+end
+
+-- ═══════════════════════════════════════════════════════════
+--  ФУНКЦИЯ СОЗДАНИЯ ESP ДЛЯ ИГРОКА
+-- ═══════════════════════════════════════════════════════════
 local function createESP(player)
-    if player == LocalPlayer then return end
+    if player == LocalPlayer or playerDrawings[player] then return end
 
     local Box = Drawing.new("Square")
     Box.Visible = false
@@ -651,19 +834,48 @@ local function refreshBoxColor()
     end
 end
 
--- Трекинг изменений цветов (чтобы обновлять Chams при смене цвета в UI)
-local lastColorState = {
-    ChamsMurdererColor = Settings.ChamsMurdererColor,
-    ChamsInnocentColor = Settings.ChamsInnocentColor,
-    ChamsSheriffColor  = Settings.ChamsSheriffColor,
-    BoxColor = Settings.BoxColor,
-}
+-- ═══════════════════════════════════════════════════════════
+--  ПОИСК ВЫПАВШЕГО ПИСТОЛЕТА
+-- ═══════════════════════════════════════════════════════════
+local function findDroppedGun()
+    -- Прямые дети workspace (выпавшие Tool)
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if obj:IsA("Tool") then
+            local n = obj.Name:lower()
+            if n:find("gun") or n:find("revolver") or n:find("pistol") then
+                return obj
+            end
+        end
+    end
+    -- В папках/моделях (не персонажи)
+    for _, child in ipairs(workspace:GetChildren()) do
+        if (child:IsA("Folder") or child:IsA("Model")) and not child:FindFirstChildOfClass("Humanoid") then
+            for _, obj in ipairs(child:GetChildren()) do
+                if obj:IsA("Tool") then
+                    local n = obj.Name:lower()
+                    if n:find("gun") or n:find("revolver") or n:find("pistol") then
+                        return obj
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
 
+-- ═══════════════════════════════════════════════════════════
+--  ОСНОВНОЙ ЦИКЛ ESP (RenderStepped)
+-- ═══════════════════════════════════════════════════════════
 RunService.RenderStepped:Connect(function()
-    -- Трекинг смены цветов
-    for k, v in pairs(lastColorState) do
-        if Settings[k] ~= v then
-            lastColorState[k] = Settings[k]
+    -- Трекинг изменения цветов
+    for k, v in pairs({
+        ChamsMurdererColor = Settings.ChamsMurdererColor,
+        ChamsInnocentColor = Settings.ChamsInnocentColor,
+        ChamsSheriffColor  = Settings.ChamsSheriffColor,
+        BoxColor = Settings.BoxColor,
+    }) do
+        if lastColorState[k] ~= v then
+            lastColorState[k] = v
             if k == "BoxColor" then
                 refreshBoxColor()
             else
@@ -672,97 +884,263 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    -- Создаём ESP для новых игроков
+    -- Автосоздание ESP для новых игроков
     for _, player in ipairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and not playerDrawings[player] then
             createESP(player)
         end
     end
 
-    -- Если ESP выключен — скрываем всё
+    -- ───── ESP игроков ─────
     if not Settings.ESP then
         for _, drawings in pairs(playerDrawings) do
             for _, drawing in pairs(drawings) do
                 drawing.Visible = false
             end
         end
-        return
-    end
+    else
+        for player, drawings in pairs(playerDrawings) do
+            if player ~= LocalPlayer and player.Character then
+                local character = player.Character
+                local rootPart = character:FindFirstChild("HumanoidRootPart")
+                local head = character:FindFirstChild("Head")
+                local humanoid = character:FindFirstChild("Humanoid")
 
-    -- Основной цикл отрисовки
-    for player, drawings in pairs(playerDrawings) do
-        if player ~= LocalPlayer and player.Character then
-            local character = player.Character
-            local rootPart = character:FindFirstChild("HumanoidRootPart")
-            local head = character:FindFirstChild("Head")
-            local humanoid = character:FindFirstChild("Humanoid")
+                if rootPart and head and humanoid and humanoid.Health > 0 then
+                    local rootPos, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
+                    local headPos = Camera:WorldToViewportPoint(head.Position)
 
-            if rootPart and head and humanoid and humanoid.Health > 0 then
-                local rootPos, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
-                local headPos = Camera:WorldToViewportPoint(head.Position)
+                    if onScreen and rootPos.Z > 0 then
+                        local height = math.abs(headPos.Y - rootPos.Y) * 1.5
+                        local width = height * 0.6
+                        local boxPos = Vector2.new(rootPos.X - width / 2, rootPos.Y - height / 2)
 
-                if onScreen and rootPos.Z > 0 then
-                    local height = math.abs(headPos.Y - rootPos.Y) * 1.5
-                    local width = height * 0.6
-                    local boxPos = Vector2.new(rootPos.X - width / 2, rootPos.Y - height / 2)
+                        if Settings.Box then
+                            drawings.Box.Visible = true
+                            drawings.Box.Position = boxPos
+                            drawings.Box.Size = Vector2.new(width, height)
+                            drawings.Box.Color = Settings.BoxColor
+                        else
+                            drawings.Box.Visible = false
+                        end
 
-                    -- Box
-                    if Settings.Box then
-                        drawings.Box.Visible = true
-                        drawings.Box.Position = boxPos
-                        drawings.Box.Size = Vector2.new(width, height)
-                        drawings.Box.Color = Settings.BoxColor
+                        if Settings.Name then
+                            local role = playerRoles[player] or getRole(player)
+                            drawings.Name.Visible = true
+                            drawings.Name.Text = player.DisplayName
+                            drawings.Name.Position = Vector2.new(rootPos.X, boxPos.Y - 18)
+                            drawings.Name.Color = getChamsColorForRole(role)
+                        else
+                            drawings.Name.Visible = false
+                        end
+
+                        if Settings.Distance then
+                            drawings.Distance.Visible = true
+                            local dist = (Camera.CFrame.Position - rootPart.Position).Magnitude
+                            drawings.Distance.Text = math.floor(dist) .. " studs"
+                            drawings.Distance.Position = Vector2.new(rootPos.X, boxPos.Y + height + 4)
+                        else
+                            drawings.Distance.Visible = false
+                        end
+
+                        if Settings.Health then
+                            drawings.Health.Visible = true
+                            local hp = humanoid.Health / humanoid.MaxHealth
+                            drawings.Health.From = Vector2.new(boxPos.X + width + 4, boxPos.Y + height * (1 - hp))
+                            drawings.Health.To = Vector2.new(boxPos.X + width + 4, boxPos.Y + height)
+                            drawings.Health.Color = Color3.fromRGB(
+                                math.floor(255 * (1 - hp)),
+                                math.floor(255 * hp), 0)
+                        else
+                            drawings.Health.Visible = false
+                        end
                     else
-                        drawings.Box.Visible = false
-                    end
-
-                    -- Name (цвет по роли)
-                    if Settings.Name then
-                        local role = playerRoles[player] or getRole(player)
-                        drawings.Name.Visible = true
-                        drawings.Name.Text = player.DisplayName
-                        drawings.Name.Position = Vector2.new(rootPos.X, boxPos.Y - 18)
-                        drawings.Name.Color = getChamsColorForRole(role)
-                    else
-                        drawings.Name.Visible = false
-                    end
-
-                    -- Distance
-                    if Settings.Distance then
-                        drawings.Distance.Visible = true
-                        local dist = (Camera.CFrame.Position - rootPart.Position).Magnitude
-                        drawings.Distance.Text = math.floor(dist) .. " studs"
-                        drawings.Distance.Position = Vector2.new(rootPos.X, boxPos.Y + height + 4)
-                    else
-                        drawings.Distance.Visible = false
-                    end
-
-                    -- Health
-                    if Settings.Health then
-                        drawings.Health.Visible = true
-                        local healthPercent = humanoid.Health / humanoid.MaxHealth
-                        drawings.Health.From = Vector2.new(boxPos.X + width + 4, boxPos.Y + height * (1 - healthPercent))
-                        drawings.Health.To = Vector2.new(boxPos.X + width + 4, boxPos.Y + height)
-                        drawings.Health.Color = Color3.fromRGB(
-                            math.floor(255 * (1 - healthPercent)),
-                            math.floor(255 * healthPercent),
-                            0
-                        )
-                    else
-                        drawings.Health.Visible = false
+                        for _, d in pairs(drawings) do d.Visible = false end
                     end
                 else
                     for _, d in pairs(drawings) do d.Visible = false end
                 end
-            else
-                for _, d in pairs(drawings) do d.Visible = false end
             end
         end
+    end
+
+    -- ───── ESP выпавшего пистолета ─────
+    if Settings.GunESP then
+        local gun = findDroppedGun()
+        if gun then
+            local pos
+            local handle = gun:FindFirstChild("Handle")
+            if handle then
+                pos = handle.Position
+            else
+                local ok, pivot = pcall(function() return gun:GetPivot().Position end)
+                if ok then pos = pivot end
+            end
+
+            if pos then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(pos)
+                if onScreen and screenPos.Z > 0 then
+                    local boxSize = 40
+                    local color = Settings.GunESPColor
+
+                    gunDrawings.Box.Visible = true
+                    gunDrawings.Box.Position = Vector2.new(screenPos.X - boxSize / 2, screenPos.Y - boxSize / 2)
+                    gunDrawings.Box.Size = Vector2.new(boxSize, boxSize)
+                    gunDrawings.Box.Color = color
+
+                    gunDrawings.Label.Visible = true
+                    gunDrawings.Label.Text = "🔫 GUN"
+                    gunDrawings.Label.Position = Vector2.new(screenPos.X, screenPos.Y - boxSize / 2 - 20)
+                    gunDrawings.Label.Color = color
+
+                    local dist = (Camera.CFrame.Position - pos).Magnitude
+                    gunDrawings.Distance.Visible = true
+                    gunDrawings.Distance.Text = math.floor(dist) .. " studs"
+                    gunDrawings.Distance.Position = Vector2.new(screenPos.X, screenPos.Y + boxSize / 2 + 4)
+                    gunDrawings.Distance.Color = color
+
+                    -- Линия от центра экрана
+                    gunDrawings.Line.Visible = true
+                    gunDrawings.Line.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                    gunDrawings.Line.To = Vector2.new(screenPos.X, screenPos.Y)
+                    gunDrawings.Line.Color = color
+                else
+                    gunDrawings.Box.Visible = false
+                    gunDrawings.Label.Visible = false
+                    gunDrawings.Distance.Visible = false
+                    gunDrawings.Line.Visible = false
+                end
+            else
+                gunDrawings.Box.Visible = false
+                gunDrawings.Label.Visible = false
+                gunDrawings.Distance.Visible = false
+                gunDrawings.Line.Visible = false
+            end
+        else
+            gunDrawings.Box.Visible = false
+            gunDrawings.Label.Visible = false
+            gunDrawings.Distance.Visible = false
+            gunDrawings.Line.Visible = false
+        end
+    else
+        gunDrawings.Box.Visible = false
+        gunDrawings.Label.Visible = false
+        gunDrawings.Distance.Visible = false
+        gunDrawings.Line.Visible = false
     end
 end)
 
 -- ═══════════════════════════════════════════════════════════
---  ПЕРИОДИЧЕСКОЕ ОБНОВЛЕНИЕ CHAMS (роль может меняться)
+--  AIMBOT (RenderStepped)
+-- ═══════════════════════════════════════════════════════════
+local function getAimKeyPressed()
+    for _, k in ipairs(AIM_KEYS) do
+        if k.name == Settings.AimbotKeyName then
+            if k.isMouse then
+                return UserInputService:IsMouseButtonPressed(k.value)
+            else
+                return UserInputService:IsKeyDown(k.value)
+            end
+        end
+    end
+    return false
+end
+
+local function getPartForAim(char)
+    if Settings.AimbotPart == "Head" then
+        return char:FindFirstChild("Head")
+    elseif Settings.AimbotPart == "Torso" then
+        return char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+    else
+        return char:FindFirstChild("HumanoidRootPart")
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    -- FOV circle
+    fovCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    fovCircle.Radius = Settings.AimbotFOV
+    fovCircle.Visible = Settings.Aimbot and Settings.AimbotShowFOV
+
+    if not Settings.Aimbot then return end
+    if not getAimKeyPressed() then return end
+    if not type(mousemoverel) == "function" then return end
+
+    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    local bestTarget, bestPos, bestScore = nil, nil, math.huge
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            local role = playerRoles[player] or getRole(player)
+            local skip = false
+            if Settings.AimbotIgnoreInnocent and role == "Innocent" then
+                skip = true
+            end
+
+            if not skip then
+                local char = player.Character
+                if char then
+                    local hum = char:FindFirstChild("Humanoid")
+                    local part = getPartForAim(char)
+                    if hum and hum.Health > 0 and part then
+                        local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                        if onScreen and screenPos.Z > 0 then
+                            local delta = Vector2.new(screenPos.X - center.X, screenPos.Y - center.Y)
+                            local dist = delta.Magnitude
+                            if dist <= Settings.AimbotFOV then
+                                -- Wall check
+                                local visible = true
+                                if Settings.AimbotWallCheck then
+                                    local params = RaycastParams.new()
+                                    params.FilterType = Enum.RaycastFilterType.Exclude
+                                    params.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+                                    local dir = part.Position - Camera.CFrame.Position
+                                    local ray = workspace:Raycast(Camera.CFrame.Position, dir, params)
+                                    if ray and not ray.Instance:IsDescendantOf(char) then
+                                        visible = false
+                                    end
+                                end
+                                if visible then
+                                    -- Score
+                                    local score
+                                    if Settings.AimbotTargetMode == "Nearest" then
+                                        score = dist
+                                    elseif Settings.AimbotTargetMode == "Lowest HP" then
+                                        score = hum.Health * 10
+                                    else -- Murderer
+                                        if role == "Murderer" then
+                                            score = dist
+                                        elseif role == "Sheriff" then
+                                            score = 10000 + dist
+                                        else
+                                            score = 20000 + dist
+                                        end
+                                    end
+
+                                    if score < bestScore then
+                                        bestScore = score
+                                        bestTarget = player
+                                        bestPos = part.Position
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if bestTarget and bestPos then
+        local screenPos = Camera:WorldToViewportPoint(bestPos)
+        local delta = Vector2.new(screenPos.X - center.X, screenPos.Y - center.Y)
+        local smoothMul = (101 - Settings.AimbotSmooth) / 100
+        mousemoverel(delta.X * smoothMul, delta.Y * smoothMul)
+    end
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  ПЕРИОДИЧЕСКОЕ ОБНОВЛЕНИЕ CHAMS
 -- ═══════════════════════════════════════════════════════════
 task.spawn(function()
     while true do
