@@ -116,7 +116,7 @@ CloseBtn.ZIndex = 4
 CloseBtn.Parent = TitleBar
 Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 8)
 
--- ═══════════════ БОКОВАЯ ПАНЕЛЬ (ВКЛАДКИ) ═══════════════
+-- ═══════════════ БОКОВАЯ ПАНЕЛЬ ═══════════════
 local Sidebar = Instance.new("Frame")
 Sidebar.Name = "Sidebar"
 Sidebar.Size = UDim2.new(0, 130, 1, -45)
@@ -136,7 +136,7 @@ SidePadding.PaddingLeft = UDim.new(0, 6)
 SidePadding.PaddingRight = UDim.new(0, 6)
 SidePadding.Parent = Sidebar
 
--- ═══════════════ ОБЛАСТЬ КОНТЕНТА (СПРАВА) ═══════════════
+-- ═══════════════ ОБЛАСТЬ КОНТЕНТА ═══════════════
 local Content = Instance.new("Frame")
 Content.Name = "Content"
 Content.Size = UDim2.new(1, -130, 1, -45)
@@ -155,7 +155,7 @@ local Pages = Instance.new("Folder")
 Pages.Name = "Pages"
 Pages.Parent = Content
 
--- ═══════════════ ПЕРЕТАСКИВАНИЕ ОКНА ═══════════════
+-- ═══════════════ ПЕРЕТАСКИВАНИЕ ═══════════════
 do
     local dragging, dragInput, dragStart, startPos
 
@@ -189,7 +189,7 @@ do
     end)
 end
 
--- ═══════════════ АНИМАЦИЯ ОТКРЫТИЯ / ЗАКРЫТИЯ ═══════════════
+-- ═══════════════ АНИМАЦИЯ ═══════════════
 local isOpen = false
 local OPEN_INFO  = TweenInfo.new(0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local CLOSE_INFO = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In)
@@ -200,7 +200,7 @@ local function toggleGUI()
         MainFrame.Size = UDim2.new(0, 0, 0, 0)
         MainFrame.Visible = true
         TweenService:Create(MainFrame, OPEN_INFO, {
-            Size = UDim2.new(0, 620, 0, 420)
+            Size = UDim2.new(0, 620, 0, 460)
         }):Play()
     else
         local tween = TweenService:Create(MainFrame, CLOSE_INFO, {
@@ -216,7 +216,6 @@ local function toggleGUI()
 end
 
 CloseBtn.MouseButton1Click:Connect(toggleGUI)
-
 CloseBtn.MouseEnter:Connect(function()
     TweenService:Create(CloseBtn, TweenInfo.new(0.12),
         { BackgroundColor3 = Color3.fromRGB(255, 80, 80) }):Play()
@@ -296,19 +295,13 @@ local function SwitchTab(name)
     end
 end
 
--- Создаём вкладки
 AddTab("ESP")
 AddTab("Aim")
 AddTab("Move")
 AddTab("Misc")
 
-tabButtons["ESP"].MouseButton1Click:Connect(function() SwitchTab("ESP") end)
-tabButtons["Aim"].MouseButton1Click:Connect(function() SwitchTab("Aim") end)
-tabButtons["Move"].MouseButton1Click:Connect(function() SwitchTab("Move") end)
-tabButtons["Misc"].MouseButton1Click:Connect(function() SwitchTab("Misc") end)
-
--- Ховер-эффект вкладок
 for name, btn in pairs(tabButtons) do
+    btn.MouseButton1Click:Connect(function() SwitchTab(name) end)
     btn.MouseEnter:Connect(function()
         if not tabPages[name].Visible then
             TweenService:Create(btn, TweenInfo.new(0.1),
@@ -335,12 +328,16 @@ local Settings = {
     Distance = false,
     Health = false,
     Chams = false,
-    ChamsColor = Color3.fromRGB(255, 60, 60),   -- красный по умолчанию
-    BoxColor = Color3.fromRGB(255, 255, 255),   -- белый по умолчанию
+    -- Цвета по ролям
+    ChamsMurdererColor = Color3.fromRGB(255, 60, 60),   -- красный
+    ChamsInnocentColor = Color3.fromRGB(80, 255, 120),  -- зелёный
+    ChamsSheriffColor  = Color3.fromRGB(60, 120, 255),  -- синий
+    -- Цвет бокса
+    BoxColor = Color3.fromRGB(255, 255, 255),
 }
 
 -- ═══════════════════════════════════════════════════════════
---  UI-ХЕЛПЕРЫ: СЕКЦИЯ, ТУМБЛЕР, КНОПКА ЦВЕТА
+--  UI-ХЕЛПЕРЫ
 -- ═══════════════════════════════════════════════════════════
 local function AddSection(parent, text)
     local label = Instance.new("TextLabel")
@@ -394,9 +391,20 @@ local function AddToggle(parent, text, setting, callback)
     return button
 end
 
+local COLOR_PALETTE = {
+    { name = "Red",    color = Color3.fromRGB(255, 60, 60) },
+    { name = "Blue",   color = Color3.fromRGB(60, 120, 255) },
+    { name = "White",  color = Color3.fromRGB(255, 255, 255) },
+    { name = "Green",  color = Color3.fromRGB(80, 255, 120) },
+    { name = "Yellow", color = Color3.fromRGB(255, 230, 60) },
+    { name = "Purple", color = Color3.fromRGB(180, 80, 255) },
+    { name = "Orange", color = Color3.fromRGB(255, 150, 40) },
+    { name = "Pink",   color = Color3.fromRGB(255, 120, 200) },
+}
+
 local function AddColorRow(parent, labelText, setting)
     local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(1, 0, 0, 48)
+    frame.Size = UDim2.new(1, 0, 0, 50)
     frame.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
     frame.BorderSizePixel = 0
     frame.Parent = parent
@@ -413,18 +421,9 @@ local function AddColorRow(parent, labelText, setting)
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.Parent = frame
 
-    local colors = {
-        { name = "Red",    color = Color3.fromRGB(255, 60, 60) },
-        { name = "Blue",   color = Color3.fromRGB(60, 120, 255) },
-        { name = "White",  color = Color3.fromRGB(255, 255, 255) },
-        { name = "Green",  color = Color3.fromRGB(80, 255, 120) },
-        { name = "Yellow", color = Color3.fromRGB(255, 230, 60) },
-        { name = "Purple", color = Color3.fromRGB(180, 80, 255) },
-    }
-
     local container = Instance.new("Frame")
     container.Size = UDim2.new(1, -20, 0, 22)
-    container.Position = UDim2.new(0, 10, 0, 22)
+    container.Position = UDim2.new(0, 10, 0, 24)
     container.BackgroundTransparency = 1
     container.Parent = frame
 
@@ -436,20 +435,19 @@ local function AddColorRow(parent, labelText, setting)
 
     local buttons = {}
     local function RefreshSelection()
-        for cname, btn in pairs(buttons) do
-            local cdata
-            for _, c in ipairs(colors) do
-                if c.name == cname then cdata = c break end
-            end
-            if cdata and Settings[setting] == cdata.color then
-                btn.BorderSizePixel = 2
-            else
-                btn.BorderSizePixel = 0
+        for _, c in ipairs(COLOR_PALETTE) do
+            local btn = buttons[c.name]
+            if btn then
+                if Settings[setting] == c.color then
+                    btn.BorderSizePixel = 2
+                else
+                    btn.BorderSizePixel = 0
+                end
             end
         end
     end
 
-    for i, c in ipairs(colors) do
+    for i, c in ipairs(COLOR_PALETTE) do
         local btn = Instance.new("TextButton")
         btn.Size = UDim2.new(0, 22, 1, 0)
         btn.BackgroundColor3 = c.color
@@ -483,21 +481,30 @@ AddToggle(ESPPage, "Имя игрока", "Name")
 AddToggle(ESPPage, "Дистанция", "Distance")
 AddToggle(ESPPage, "Здоровье", "Health")
 
-AddSection(ESPPage, "Подсветка (Chams)")
+AddSection(ESPPage, "Подсветка по ролям (Chams)")
 AddToggle(ESPPage, "Chams ВКЛ", "Chams", function()
-    for _, player in pairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer then
-            updateChams(player)
+    if not Settings.Chams then
+        -- Выключаем — убираем все Highlight
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                local old = player.Character:FindFirstChild("LoScriptHighlight")
+                if old then old:Destroy() end
+            end
         end
+    else
+        refreshAllChams()
     end
 end)
-AddColorRow(ESPPage, "Цвет подсветки:", "ChamsColor")
+
+AddColorRow(ESPPage, "🔪 Маньяк (Murderer):", "ChamsMurdererColor")
+AddColorRow(ESPPage, "😇 Мирный (Innocent):", "ChamsInnocentColor")
+AddColorRow(ESPPage, "👮 Шериф (Sheriff):", "ChamsSheriffColor")
 
 AddSection(ESPPage, "Цвет рамки")
 AddColorRow(ESPPage, "Цвет бокса:", "BoxColor")
 
 -- ═══════════════════════════════════════════════════════════
---  ПЛЕЙСХОЛДЕРЫ ДЛЯ ДРУГИХ ВКЛАДОК
+--  ПЛЕЙСХОЛДЕРЫ
 -- ═══════════════════════════════════════════════════════════
 for _, name in ipairs({"Aim", "Move", "Misc"}) do
     local lbl = Instance.new("TextLabel")
@@ -511,7 +518,94 @@ for _, name in ipairs({"Aim", "Move", "Misc"}) do
 end
 
 -- ═══════════════════════════════════════════════════════════
---  ЛОГИКА ESP (Отрисовка)
+--  ОПРЕДЕЛЕНИЕ РОЛИ (по оружию в инвентаре)
+-- ═══════════════════════════════════════════════════════════
+local function getRole(player)
+    if not player or player == LocalPlayer then return nil end
+
+    local function checkContainer(container)
+        if not container then return nil end
+        for _, item in ipairs(container:GetChildren()) do
+            if item:IsA("Tool") then
+                local n = item.Name:lower()
+                -- Исключаем фейковые предметы
+                if not n:find("fake") then
+                    if n:find("knife") then
+                        return "Murderer"
+                    elseif n:find("gun") or n:find("revolver") or n:find("pistol") then
+                        return "Sheriff"
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    local char = player.Character
+    local backpack = player:FindFirstChild("Backpack")
+
+    return checkContainer(char) or checkContainer(backpack) or "Innocent"
+end
+
+local function getChamsColorForRole(role)
+    if role == "Murderer" then
+        return Settings.ChamsMurdererColor
+    elseif role == "Sheriff" then
+        return Settings.ChamsSheriffColor
+    else
+        return Settings.ChamsInnocentColor
+    end
+end
+
+-- ═══════════════════════════════════════════════════════════
+--  CHAMS (Highlight по роли)
+-- ═══════════════════════════════════════════════════════════
+local playerRoles = {}
+
+local function updateChams(player)
+    if player == LocalPlayer then return end
+    local char = player.Character
+    if not char then return end
+
+    if not Settings.Chams then
+        local old = char:FindFirstChild("LoScriptHighlight")
+        if old then old:Destroy() end
+        return
+    end
+
+    local role = getRole(player)
+    playerRoles[player] = role
+    local color = getChamsColorForRole(role)
+
+    local existing = char:FindFirstChild("LoScriptHighlight")
+    if existing then
+        -- Обновляем цвет, если роль или настройки изменились
+        existing.FillColor = color
+        existing.OutlineColor = color
+        existing.OutlineTransparency = 0.3
+    else
+        local highlight = Instance.new("Highlight")
+        highlight.Name = "LoScriptHighlight"
+        highlight.FillColor = color
+        highlight.FillTransparency = 0.55
+        highlight.OutlineColor = color
+        highlight.OutlineTransparency = 0.3
+        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.Parent = char
+    end
+end
+
+function refreshAllChams()
+    if not Settings.Chams then return end
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            updateChams(player)
+        end
+    end
+end
+
+-- ═══════════════════════════════════════════════════════════
+--  ЛОГИКА ESP (Drawing)
 -- ═══════════════════════════════════════════════════════════
 local playerDrawings = {}
 
@@ -551,65 +645,37 @@ local function createESP(player)
     }
 end
 
--- Функция Chams через Highlight
-function updateChams(player)
-    if player == LocalPlayer then return end
-    local char = player.Character
-    if not char then return end
-
-    local old = char:FindFirstChild("LoScriptHighlight")
-    if old then old:Destroy() end
-
-    if not Settings.Chams then return end
-
-    local highlight = Instance.new("Highlight")
-    highlight.Name = "LoScriptHighlight"
-    highlight.FillColor = Settings.ChamsColor
-    highlight.FillTransparency = 0.5
-    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-    highlight.OutlineTransparency = 0
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    highlight.Parent = char
-end
-
--- Обновляем Highlight при смене цвета / включении
-local function refreshAllChams()
-    for _, player in pairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer then
-            updateChams(player)
-        end
-    end
-end
-
--- Обновление цвета рамки для всех Drawing
 local function refreshBoxColor()
     for _, drawings in pairs(playerDrawings) do
         drawings.Box.Color = Settings.BoxColor
     end
 end
 
--- Применяем цвета при клике в UI (перехватываем через RenderStepped — простой способ)
-local lastChamsColor = Settings.ChamsColor
-local lastBoxColor = Settings.BoxColor
+-- Трекинг изменений цветов (чтобы обновлять Chams при смене цвета в UI)
+local lastColorState = {
+    ChamsMurdererColor = Settings.ChamsMurdererColor,
+    ChamsInnocentColor = Settings.ChamsInnocentColor,
+    ChamsSheriffColor  = Settings.ChamsSheriffColor,
+    BoxColor = Settings.BoxColor,
+}
 
 RunService.RenderStepped:Connect(function()
-    -- Трекинг смены цвета в UI
-    if Settings.ChamsColor ~= lastChamsColor then
-        lastChamsColor = Settings.ChamsColor
-        refreshAllChams()
-    end
-    if Settings.BoxColor ~= lastBoxColor then
-        lastBoxColor = Settings.BoxColor
-        refreshBoxColor()
+    -- Трекинг смены цветов
+    for k, v in pairs(lastColorState) do
+        if Settings[k] ~= v then
+            lastColorState[k] = Settings[k]
+            if k == "BoxColor" then
+                refreshBoxColor()
+            else
+                refreshAllChams()
+            end
+        end
     end
 
-    -- Создаём ESP для новых игроков, если их ещё нет в таблице
+    -- Создаём ESP для новых игроков
     for _, player in ipairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and not playerDrawings[player] then
             createESP(player)
-            if Settings.Chams then
-                updateChams(player)
-            end
         end
     end
 
@@ -650,11 +716,13 @@ RunService.RenderStepped:Connect(function()
                         drawings.Box.Visible = false
                     end
 
-                    -- Name
+                    -- Name (цвет по роли)
                     if Settings.Name then
+                        local role = playerRoles[player] or getRole(player)
                         drawings.Name.Visible = true
                         drawings.Name.Text = player.DisplayName
                         drawings.Name.Position = Vector2.new(rootPos.X, boxPos.Y - 18)
+                        drawings.Name.Color = getChamsColorForRole(role)
                     else
                         drawings.Name.Visible = false
                     end
@@ -693,14 +761,43 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Создаём ESP для игроков, которые уже в игре
+-- ═══════════════════════════════════════════════════════════
+--  ПЕРИОДИЧЕСКОЕ ОБНОВЛЕНИЕ CHAMS (роль может меняться)
+-- ═══════════════════════════════════════════════════════════
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if Settings.Chams then
+            for _, player in pairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer then
+                    updateChams(player)
+                end
+            end
+        end
+    end
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  СОБЫТИЯ ИГРОКОВ
+-- ═══════════════════════════════════════════════════════════
 for _, player in pairs(Players:GetPlayers()) do
     createESP(player)
+    if player ~= LocalPlayer then
+        player.CharacterAdded:Connect(function()
+            task.wait(0.3)
+            updateChams(player)
+        end)
+    end
 end
 
--- Обработка новых игроков
 Players.PlayerAdded:Connect(function(player)
     createESP(player)
+    if player ~= LocalPlayer then
+        player.CharacterAdded:Connect(function()
+            task.wait(0.3)
+            updateChams(player)
+        end)
+    end
 end)
 
 Players.PlayerRemoving:Connect(function(player)
@@ -710,25 +807,7 @@ Players.PlayerRemoving:Connect(function(player)
         end
         playerDrawings[player] = nil
     end
+    playerRoles[player] = nil
 end)
-
--- Обработка респавна персонажа (Chams)
-Players.PlayerAdded:Connect(function(player)
-    if player ~= LocalPlayer then
-        player.CharacterAdded:Connect(function()
-            task.wait(0.2)
-            updateChams(player)
-        end)
-    end
-end)
-
-for _, player in pairs(Players:GetPlayers()) do
-    if player ~= LocalPlayer then
-        player.CharacterAdded:Connect(function()
-            task.wait(0.2)
-            updateChams(player)
-        end)
-    end
-end
 
 print("[LoScriptMM2] Загружено. Нажми " .. TOGGLE_KEY.Name .. " для открытия.")
