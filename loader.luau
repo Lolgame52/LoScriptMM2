@@ -467,7 +467,7 @@ local Settings = {
     GunESP = false, GunESPColor = Color3.fromRGB(255, 200, 50),
     AutoPickup = false, AutoPickupAll = false,
 
-    Aimbot = false, AimbotShowFOV = true, AimbotFOV = 120, AimbotSmooth = 30,
+    Aimbot = false, AimbotShowFOV = true, AimbotFOV = 120, AimbotSmooth = 70,
     AimbotPart = "Head", AimbotTargetMode = "Nearest",
     AimbotWallCheck = true, AimbotIgnoreInnocent = false, AimbotKeyName = "RMB",
     AimbotPrediction = false, AimbotPredictionFactor = 0.12,
@@ -515,6 +515,110 @@ local Settings = {
     ShowPlayerList = false,
 }
 
+-- ═══════════════ РАННИЕ ДЕКЛАРАЦИИ (для ленивых хуков) ═══════════════
+local silentTarget = nil
+local silentAimHookOK = false
+local antiKillHookInstalled = false
+local silentAimHookInstalled = false
+
+-- Общие RaycastParams (создаётся 1 раз, используется везде)
+local sharedRaycastParams = RaycastParams.new()
+sharedRaycastParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- Таблица отслеживания цветов (создаётся 1 раз, не в цикле)
+local colorWatchList = {
+    "ChamsMurdererColor",
+    "ChamsInnocentColor",
+    "ChamsSheriffColor",
+    "BoxColor",
+}
+local lastColorState = {}
+
+-- Кэш спавнов
+local cachedSpawns = nil
+local lastSpawnScan = 0
+
+local function getMapSpawns()
+    local now = os.clock()
+    if cachedSpawns and (now - lastSpawnScan) < 10 then return cachedSpawns end
+    lastSpawnScan = now
+    local spawns = {}
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("SpawnLocation") then table.insert(spawns, obj) end
+    end
+    cachedSpawns = spawns
+    return spawns
+end
+
+-- ═══════════════ ЛЕНИВАЯ УСТАНОВКА ХУКОВ ═══════════════
+local function installAntiKillHook()
+    if antiKillHookInstalled then return end
+    if not hookmetamethod or not getnamecallmethod then
+        Notify("Anti-Kill: hook недоступен", RED_ERR)
+        return
+    end
+    antiKillHookInstalled = true
+
+    pcall(function()
+        local oldNewIndex
+        oldNewIndex = hookmetamethod(game, "__newindex", function(self, key, value)
+            if Settings.AntiKill and not checkcaller() then
+                if key == "Health" and typeof(self) == "Instance" and self:IsA("Humanoid") then
+                    if type(value) == "number" and value < self.Health then
+                        return
+                    end
+                end
+            end
+            return oldNewIndex(self, key, value)
+        end)
+    end)
+
+    pcall(function()
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+            if Settings.AntiKill and not checkcaller() then
+                if getnamecallmethod() == "TakeDamage" and typeof(self) == "Instance" and self:IsA("Humanoid") then
+                    return
+                end
+            end
+            return oldNamecall(self, ...)
+        end)
+    end)
+
+    print("[LoScriptMM2] Anti-Kill hooks installed")
+end
+
+local function installSilentAimHook()
+    if silentAimHookInstalled then return end
+    if not hookmetamethod then
+        Notify("Silent Aim: hook недоступен", RED_ERR)
+        return
+    end
+    silentAimHookInstalled = true
+
+    local ok, err = pcall(function()
+        local oldIndex
+        oldIndex = hookmetamethod(game, "__index", function(self, key)
+            if Settings.SilentAim and not checkcaller() then
+                if silentTarget and self == Mouse then
+                    if key == "Hit" then return CFrame.new(silentTarget.pos)
+                    elseif key == "Target" then return silentTarget.part end
+                end
+            end
+            return oldIndex(self, key)
+        end)
+    end)
+
+    if ok then
+        silentAimHookOK = true
+        print("[LoScriptMM2] Silent Aim hook installed")
+    else
+        Notify("Silent Aim: hook failed", RED_ERR)
+        warn("[LoScriptMM2] Silent Aim hook error:", err)
+    end
+end
+
+-- ═══════════════ AIM/SILENT KEYS ═══════════════
 local AIM_KEYS = {
     {name = "RMB",   isMouse = true,  value = Enum.UserInputType.MouseButton2},
     {name = "LMB",   isMouse = true,  value = Enum.UserInputType.MouseButton1},
@@ -797,7 +901,6 @@ end
 -- DRAWING
 local playerRoles = {}
 local playerDrawings = {}
-local lastColorState = {}
 
 local gunDrawings = {
     Box = Drawing.new("Square"), Label = Drawing.new("Text"),
@@ -836,7 +939,7 @@ aimTargetLine.Thickness = 1.5
 aimTargetLine.Color = Color3.fromRGB(255, 80, 80)
 aimTargetLine.Visible = false
 
--- РОЛИ + КЭШ
+-- РОЛИ
 local function getRole(player)
     if not player or player == LocalPlayer then return nil end
     local function checkContainer(container)
@@ -943,14 +1046,6 @@ local function refreshPlayerList()
     Settings.FlingSelectedPlayer = validate(Settings.FlingSelectedPlayer)
 end
 
-local function getMapSpawns()
-    local spawns = {}
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("SpawnLocation") then table.insert(spawns, obj) end
-    end
-    return spawns
-end
-
 -- ESP TAB
 local ESPPage = tabPages["ESP"]
 AddSection(ESPPage, "Основное")
@@ -988,7 +1083,7 @@ AddColorRow(ESPPage, "Цвет бокса:", "BoxColor")
 
 -- AIM TAB
 local AimPage = tabPages["Aim"]
-AddSection(AimPage, "Aimbot (обычный — двигает мышь)")
+AddSection(AimPage, "Aimbot (обычный)")
 AddToggle(AimPage, "Aimbot ВКЛ", "Aimbot")
 AddToggle(AimPage, "Показать FOV", "AimbotShowFOV")
 AddSlider(AimPage, "FOV радиус (px)", "AimbotFOV", 20, 500)
@@ -1007,7 +1102,9 @@ AddToggle(AimPage, "Линия к цели", "AimbotTargetLine")
 AddColorRow(AimPage, "Цвет FOV круга:", "AimbotFOVColor")
 
 AddSection(AimPage, "Silent Aim (невидимое наведение)")
-AddToggle(AimPage, "Silent Aim ВКЛ", "SilentAim")
+AddToggle(AimPage, "Silent Aim ВКЛ", "SilentAim", function()
+    if Settings.SilentAim then installSilentAimHook() end
+end)
 AddToggle(AimPage, "Показать FOV", "SilentAimShowFOV")
 AddSlider(AimPage, "Silent FOV радиус (px)", "SilentAimFOV", 20, 500)
 AddCycle(AimPage, "Клавиша активации", "SilentAimKeyName",
@@ -1197,7 +1294,9 @@ AddSection(CombatPage, "Anti-Fling")
 AddToggle(CombatPage, "Anti-Fling ВКЛ", "AntiFling")
 
 AddSection(CombatPage, "Anti-Kill (блокировка урона)")
-AddToggle(CombatPage, "Anti-Kill ВКЛ", "AntiKill")
+AddToggle(CombatPage, "Anti-Kill ВКЛ", "AntiKill", function()
+    if Settings.AntiKill then installAntiKillHook() end
+end)
 AddToggle(CombatPage, "Восстановление после смерти", "AntiKillRespawn")
 
 AddSection(CombatPage, "Godmode (пассивный)")
@@ -1390,7 +1489,7 @@ local function refreshBoxColor()
     for _, drawings in pairs(playerDrawings) do drawings.Box.Color = Settings.BoxColor end
 end
 
--- ═══════════════ АВТОПОДБОР: ПОИСК ═══════════════
+-- ═══════════════ АВТОПОДБОР (GunDrop + firetouchinterest + Backpack) ═══════════════
 local function isGunTool(obj)
     if not obj:IsA("Tool") then return false end
     local n = obj.Name:lower()
@@ -1399,11 +1498,37 @@ local function isGunTool(obj)
 end
 
 local function findDroppedGun()
-    -- 1. Прямые дети workspace (самый частый случай)
+    -- 1. Классический MM2: ищем GunDrop в workspace (BasePart или Model)
+    for _, obj in ipairs(workspace:GetChildren()) do
+        if obj.Name == "GunDrop" then
+            if obj:IsA("BasePart") then return obj end
+            if obj:IsA("Model") then
+                local p = obj:FindFirstChildWhichIsA("BasePart")
+                if p then return p end
+            end
+        end
+    end
+    -- 2. Ищем GunDrop на 1 уровень глубже (в папках/моделях карты)
+    for _, child in ipairs(workspace:GetChildren()) do
+        if child:IsA("Folder") or child:IsA("Model") then
+            local hum = child:FindFirstChildOfClass("Humanoid")
+            if not hum or hum.Health <= 0 then
+                for _, obj in ipairs(child:GetChildren()) do
+                    if obj.Name == "GunDrop" then
+                        if obj:IsA("BasePart") then return obj end
+                        if obj:IsA("Model") then
+                            local p = obj:FindFirstChildWhichIsA("BasePart")
+                            if p then return p end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    -- 3. Фолбэк: обычный Tool (копии MM2)
     for _, obj in ipairs(workspace:GetChildren()) do
         if isGunTool(obj) then return obj end
     end
-    -- 2. Внутри Folder/Model — включая мёртвых персонажей (труп с пистолетом)
     for _, child in ipairs(workspace:GetChildren()) do
         if child:IsA("Folder") or child:IsA("Model") then
             local hum = child:FindFirstChildOfClass("Humanoid")
@@ -1439,15 +1564,19 @@ end
 
 local autoPickupBusy = false
 local lastPickupAttempt = 0
-local pickupFailTarget = nil
-local pickupFailCount = 0
 
 local function hasWeapon()
-    -- Только пистолет блокирует подбор (нож не мешает)
     local char = LocalPlayer.Character
-    if not char then return false end
-    for _, item in ipairs(char:GetChildren()) do
-        if isGunTool(item) then return true end
+    local backpack = LocalPlayer:FindFirstChild("Backpack")
+    if char then
+        for _, item in ipairs(char:GetChildren()) do
+            if isGunTool(item) then return true end
+        end
+    end
+    if backpack then
+        for _, item in ipairs(backpack:GetChildren()) do
+            if isGunTool(item) then return true end
+        end
     end
     return false
 end
@@ -1473,64 +1602,40 @@ local function tryAutoPickup()
     end
     if not target then return end
 
-    -- Защита от бесконечных попыток на "неподбираемом" пистолете
-    if target == pickupFailTarget then
-        pickupFailCount = pickupFailCount + 1
-        if pickupFailCount >= 5 then
-            lastPickupAttempt = os.clock() + 3
-            pickupFailCount = 0
-            pickupFailTarget = nil
-            return
-        end
+    local touchPart
+    if target:IsA("BasePart") then
+        touchPart = target
     else
-        pickupFailTarget = target
-        pickupFailCount = 0
+        touchPart = target:FindFirstChild("Handle") or target:FindFirstChildWhichIsA("BasePart")
     end
-
-    local handle = target:FindFirstChild("Handle") or target:FindFirstChildWhichIsA("BasePart")
-    if not handle then
-        warn("[AutoPickup] Tool has no Handle: " .. target.Name)
-        return
-    end
+    if not touchPart then return end
 
     autoPickupBusy = true
     lastPickupAttempt = os.clock()
 
     local savedCF = hrp.CFrame
     local savedVel = hrp.AssemblyLinearVelocity
-    local savedAngVel = hrp.AssemblyAngularVelocity
 
-    print("[AutoPickup] Пытаюсь подобрать: " .. target.Name .. " @ " .. tostring(handle.Position))
+    -- Способ 1: firetouchinterest (мгновенный подбор)
+    if firetouchinterest then
+        pcall(function()
+            firetouchinterest(hrp, touchPart, 0)
+            task.wait(0.05)
+            firetouchinterest(hrp, touchPart, 1)
+        end)
+        task.wait(0.1)
+    end
 
-    local pickedUp = false
-    for i = 1, 5 do
-        if not target or not target.Parent then
-            pickedUp = true
-            break
-        end
-        if not hrp or not hrp.Parent then break end
-        if not handle or not handle.Parent then break end
-
-        -- Телепорт ПРЯМО в позицию пистолета (без +2 по Y — иначе Touched не срабатывает)
-        hrp.CFrame = CFrame.new(handle.Position)
+    -- Способ 2: телепорт-фолбэк
+    if target.Parent and not hasWeapon() then
+        hrp.CFrame = touchPart.CFrame
         hrp.AssemblyLinearVelocity = Vector3.zero
-        hrp.AssemblyAngularVelocity = Vector3.zero
-
-        task.wait(0.08)
+        task.wait(0.25)
     end
 
     if hrp and hrp.Parent then
         hrp.CFrame = savedCF
-        pcall(function()
-            hrp.AssemblyLinearVelocity = savedVel
-            hrp.AssemblyAngularVelocity = savedAngVel
-        end)
-    end
-
-    if pickedUp then
-        print("[AutoPickup] ✓ Подобрано!")
-        pickupFailTarget = nil
-        pickupFailCount = 0
+        pcall(function() hrp.AssemblyLinearVelocity = savedVel end)
     end
 
     autoPickupBusy = false
@@ -1538,15 +1643,12 @@ end
 
 -- ОСНОВНОЙ ЦИКЛ ESP
 RunService.RenderStepped:Connect(function()
-    for k, v in pairs({
-        ChamsMurdererColor = Settings.ChamsMurdererColor,
-        ChamsInnocentColor = Settings.ChamsInnocentColor,
-        ChamsSheriffColor  = Settings.ChamsSheriffColor,
-        BoxColor = Settings.BoxColor,
-    }) do
-        if lastColorState[k] ~= v then
-            lastColorState[k] = v
-            if k == "BoxColor" then refreshBoxColor()
+    -- Проверка смены цветов (без создания таблицы каждый кадр)
+    for _, key in ipairs(colorWatchList) do
+        local v = Settings[key]
+        if lastColorState[key] ~= v then
+            lastColorState[key] = v
+            if key == "BoxColor" then refreshBoxColor()
             else refreshAllChams() end
         end
     end
@@ -1617,11 +1719,15 @@ RunService.RenderStepped:Connect(function()
         local gun = findDroppedGunCached()
         if gun then
             local pos
-            local handle = gun:FindFirstChild("Handle")
-            if handle then pos = handle.Position
+            if gun:IsA("BasePart") then
+                pos = gun.Position
             else
-                local ok, pivot = pcall(function() return gun:GetPivot().Position end)
-                if ok then pos = pivot end
+                local handle = gun:FindFirstChild("Handle")
+                if handle then pos = handle.Position
+                else
+                    local ok, pivot = pcall(function() return gun:GetPivot().Position end)
+                    if ok then pos = pivot end
+                end
             end
             if pos then
                 local screenPos, onScreen = Camera:WorldToViewportPoint(pos)
@@ -1677,7 +1783,7 @@ end)
 
 task.spawn(function()
     while true do
-        task.wait(0.5)
+        task.wait(1)
         refreshPlayerList()
         updateSelectedPlayerLabel()
         updateSpawnLabel()
@@ -1742,7 +1848,7 @@ end)
 
 task.spawn(function()
     while true do
-        task.wait(0.15)
+        task.wait(0.3)
         if Settings.AntiFling then
             local char = LocalPlayer.Character
             if char then
@@ -1762,7 +1868,7 @@ end)
 
 task.spawn(function()
     while true do
-        task.wait(0.5)
+        task.wait(1)
         if Settings.Godmode then
             local char = LocalPlayer.Character
             if char then
@@ -1776,44 +1882,10 @@ task.spawn(function()
     end
 end)
 
--- ANTI-KILL
-task.spawn(function()
-    if not hookmetamethod or not getnamecallmethod then
-        Notify("Anti-Kill: hook недоступен", RED_ERR)
-        return
-    end
-
-    pcall(function()
-        local oldNewIndex
-        oldNewIndex = hookmetamethod(game, "__newindex", function(self, key, value)
-            if Settings.AntiKill and not checkcaller() then
-                if typeof(self) == "Instance" and self:IsA("Humanoid") and key == "Health" then
-                    if type(value) == "number" and value < self.Health then
-                        return
-                    end
-                end
-            end
-            return oldNewIndex(self, key, value)
-        end)
-    end)
-
-    pcall(function()
-        local oldNamecall
-        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-            local method = getnamecallmethod()
-            if Settings.AntiKill and not checkcaller() then
-                if method == "TakeDamage" and typeof(self) == "Instance" and self:IsA("Humanoid") then
-                    return
-                end
-            end
-            return oldNamecall(self, ...)
-        end)
-    end)
-end)
-
+-- Anti-Kill: восстановление после смерти
 task.spawn(function()
     while true do
-        task.wait(0.1)
+        task.wait(0.5)
         if Settings.AntiKill or Settings.AntiKillRespawn then
             local char = LocalPlayer.Character
             if char then
@@ -2029,7 +2101,10 @@ task.spawn(function()
     end
 end)
 
--- AIMBOT
+-- ═══════════════ AIMBOT (улучшенный) ═══════════════
+local currentAimTarget = nil
+local currentAimScore = math.huge
+
 local function getAimKeyPressed()
     for _, k in ipairs(AIM_KEYS) do
         if k.name == Settings.AimbotKeyName then
@@ -2043,6 +2118,13 @@ end
 local function getPartForAim(char)
     if Settings.AimbotPart == "Head" then return char:FindFirstChild("Head")
     elseif Settings.AimbotPart == "Torso" then
+        return char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+    else return char:FindFirstChild("HumanoidRootPart") end
+end
+
+local function getPartForSilent(char)
+    if Settings.SilentAimPart == "Head" then return char:FindFirstChild("Head")
+    elseif Settings.SilentAimPart == "Torso" then
         return char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
     else return char:FindFirstChild("HumanoidRootPart") end
 end
@@ -2065,17 +2147,40 @@ local function tryAutoShoot()
     lastShotTime = os.clock()
 end
 
-RunService.RenderStepped:Connect(function()
+local function isValidAimTarget(player)
+    if not player or not player.Character then return false end
+    local hum = player.Character:FindFirstChild("Humanoid")
+    if not hum or hum.Health <= 0 then return false end
+    local part = getPartForAim(player.Character)
+    if not part then return false end
+    return true
+end
+
+local function getTargetScore(player, hum, role, dist)
+    if Settings.AimbotTargetMode == "Nearest" or Settings.AimbotTargetMode == "Selected" then
+        return dist
+    elseif Settings.AimbotTargetMode == "Lowest HP" then
+        return hum.Health * 10
+    else
+        if role == "Murderer" then return dist
+        elseif role == "Sheriff" then return 10000 + dist
+        else return 20000 + dist end
+    end
+end
+
+local function aimbotTick()
     fovCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     fovCircle.Radius = Settings.AimbotFOV
     fovCircle.Visible = Settings.Aimbot and Settings.AimbotShowFOV
 
     if not Settings.Aimbot then
         aimTargetLine.Visible = false
+        currentAimTarget = nil
         return
     end
     if not getAimKeyPressed() then
         aimTargetLine.Visible = false
+        currentAimTarget = nil
         return
     end
 
@@ -2106,22 +2211,13 @@ RunService.RenderStepped:Connect(function()
                             if dist <= Settings.AimbotFOV then
                                 local visible = true
                                 if Settings.AimbotWallCheck then
-                                    local params = RaycastParams.new()
-                                    params.FilterType = Enum.RaycastFilterType.Exclude
-                                    params.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+                                    sharedRaycastParams.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
                                     local dir = aimPos - Camera.CFrame.Position
-                                    local ray = workspace:Raycast(Camera.CFrame.Position, dir, params)
+                                    local ray = workspace:Raycast(Camera.CFrame.Position, dir, sharedRaycastParams)
                                     if ray and not ray.Instance:IsDescendantOf(char) then visible = false end
                                 end
                                 if visible then
-                                    local score
-                                    if Settings.AimbotTargetMode == "Nearest" or Settings.AimbotTargetMode == "Selected" then score = dist
-                                    elseif Settings.AimbotTargetMode == "Lowest HP" then score = hum.Health * 10
-                                    else
-                                        if role == "Murderer" then score = dist
-                                        elseif role == "Sheriff" then score = 10000 + dist
-                                        else score = 20000 + dist end
-                                    end
+                                    local score = getTargetScore(player, hum, role, dist)
                                     if score < bestScore then
                                         bestScore = score
                                         bestTarget = player
@@ -2137,10 +2233,43 @@ RunService.RenderStepped:Connect(function()
         end
     end
 
-    if bestTarget and bestPos then
-        local delta = Vector2.new(bestScreenPos.X - center.X, bestScreenPos.Y - center.Y)
-        local smoothMul = (101 - Settings.AimbotSmooth) / 100
-        mousemoverel(delta.X * smoothMul, delta.Y * smoothMul)
+    -- Target stickiness (защита от прыжков между целями)
+    if currentAimTarget and currentAimTarget ~= bestTarget then
+        if isValidAimTarget(currentAimTarget) then
+            local char = currentAimTarget.Character
+            local hum = char:FindFirstChild("Humanoid")
+            local part = getPartForAim(char)
+            if hum and part then
+                local partPos = part.Position
+                if Settings.AimbotPrediction then
+                    partPos = partPos + part.AssemblyLinearVelocity * Settings.AimbotPredictionFactor
+                end
+                local sp, onScreen = Camera:WorldToViewportPoint(partPos)
+                if onScreen and sp.Z > 0 then
+                    local d = Vector2.new(sp.X - center.X, sp.Y - center.Y).Magnitude
+                    if d <= Settings.AimbotFOV then
+                        local curScore = getTargetScore(currentAimTarget, hum, getRoleCached(currentAimTarget), d)
+                        -- Не переключаемся, если новая цель не на 30% лучше
+                        if not bestTarget or bestScore >= curScore * 0.7 then
+                            bestTarget = currentAimTarget
+                            bestScore = curScore
+                            bestPos = partPos
+                            bestScreenPos = sp
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    currentAimTarget = bestTarget
+    currentAimScore = bestScore
+
+    if bestTarget and bestPos and bestScreenPos then
+        -- Плавность: 1 = резко, 100 = очень медленно
+        local smoothMul = math.clamp((101 - Settings.AimbotSmooth) / 300, 0.02, 0.35)
+        local targetCF = CFrame.new(Camera.CFrame.Position, bestPos)
+        Camera.CFrame = Camera.CFrame:Lerp(targetCF, smoothMul)
 
         if Settings.AimbotTargetLine then
             aimTargetLine.Visible = true
@@ -2156,12 +2285,24 @@ RunService.RenderStepped:Connect(function()
     else
         aimTargetLine.Visible = false
     end
-end)
+end
 
--- SILENT AIM
-local silentTarget = nil
-local silentAimHookOK = false
+-- Используем BindToRenderStep с приоритетом Camera+1 чтобы работало после обновления камеры
+do
+    local bound = false
+    if RunService.BindToRenderStep then
+        pcall(function()
+            RunService:UnbindFromRenderStep("LoScriptAimbot")
+            RunService:BindToRenderStep("LoScriptAimbot", Enum.RenderPriority.Camera.Value + 1, aimbotTick)
+            bound = true
+        end)
+    end
+    if not bound then
+        RunService.RenderStepped:Connect(aimbotTick)
+    end
+end
 
+-- ═══════════════ SILENT AIM ═══════════════
 local function getSilentAimKeyPressed()
     for _, k in ipairs(SILENT_KEYS) do
         if k.name == Settings.SilentAimKeyName then
@@ -2171,13 +2312,6 @@ local function getSilentAimKeyPressed()
         end
     end
     return false
-end
-
-local function getSilentPart(char)
-    if Settings.SilentAimPart == "Head" then return char:FindFirstChild("Head")
-    elseif Settings.SilentAimPart == "Torso" then
-        return char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
-    else return char:FindFirstChild("HumanoidRootPart") end
 end
 
 RunService.RenderStepped:Connect(function()
@@ -2208,7 +2342,7 @@ RunService.RenderStepped:Connect(function()
                 local char = player.Character
                 if char then
                     local hum = char:FindFirstChild("Humanoid")
-                    local part = getSilentPart(char)
+                    local part = getPartForSilent(char)
                     if hum and hum.Health > 0 and part then
                         local aimPos = part.Position
                         if Settings.SilentAimPrediction then
@@ -2221,11 +2355,9 @@ RunService.RenderStepped:Connect(function()
                             if dist <= Settings.SilentAimFOV then
                                 local visible = true
                                 if Settings.SilentAimWallCheck then
-                                    local params = RaycastParams.new()
-                                    params.FilterType = Enum.RaycastFilterType.Exclude
-                                    params.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+                                    sharedRaycastParams.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
                                     local dir = aimPos - Camera.CFrame.Position
-                                    local ray = workspace:Raycast(Camera.CFrame.Position, dir, params)
+                                    local ray = workspace:Raycast(Camera.CFrame.Position, dir, sharedRaycastParams)
                                     if ray and not ray.Instance:IsDescendantOf(char) then visible = false end
                                 end
                                 if visible then
@@ -2257,30 +2389,6 @@ RunService.RenderStepped:Connect(function()
         silentTarget = { pos = bestPos, part = bestPart, screenPos = bestScreenPos }
     else
         silentTarget = nil
-    end
-end)
-
-task.spawn(function()
-    if not checkcaller or not hookmetamethod then
-        Notify("Silent Aim: hook недоступен", RED_ERR)
-        return
-    end
-    local ok, err = pcall(function()
-        local oldIndex
-        oldIndex = hookmetamethod(game, "__index", function(self, key)
-            if not checkcaller() and Settings.SilentAim and silentTarget then
-                if self == Mouse then
-                    if key == "Hit" then return CFrame.new(silentTarget.pos)
-                    elseif key == "Target" then return silentTarget.part end
-                end
-            end
-            return oldIndex(self, key)
-        end)
-    end)
-    if ok then silentAimHookOK = true
-    else
-        Notify("Silent Aim: hook failed", RED_ERR)
-        warn("[LoScriptMM2] Silent Aim hook error:", err)
     end
 end)
 
@@ -2317,7 +2425,7 @@ end)
 -- CHAMS LOOP
 task.spawn(function()
     while true do
-        task.wait(0.5)
+        task.wait(1)
         if Settings.Chams then
             for _, player in pairs(Players:GetPlayers()) do
                 if player ~= LocalPlayer then updateChams(player) end
@@ -2329,7 +2437,7 @@ end)
 -- HUD UPDATE
 task.spawn(function()
     while true do
-        task.wait(0.5)
+        task.wait(1)
         if Settings.HUD then
             local roleStr = "😇 Мирный"
             if LocalPlayer.Character then
@@ -2415,7 +2523,7 @@ end
 
 task.spawn(function()
     while true do
-        task.wait(0.5)
+        task.wait(1)
         if Settings.ShowPlayerList then
             PlayerListFrame.Visible = true
             updatePlayerList()
@@ -2466,4 +2574,5 @@ Notify("LoScriptMM2 загружен", ACCENT)
 Notify("Нажми " .. TOGGLE_KEY.Name .. " чтобы открыть меню", ACCENT)
 
 print("[LoScriptMM2 by Lolgame52] Загружено. Нажми " .. TOGGLE_KEY.Name .. " для открытия.")
-print("[LoScriptMM2] Silent Aim hook: " .. (silentAimHookOK and "OK" or "FAILED"))
+print("[LoScriptMM2] Хуки: AntiKill=" .. (antiKillHookInstalled and "installed" or "lazy") ..
+      ", SilentAim=" .. (silentAimHookInstalled and "installed" or "lazy"))
